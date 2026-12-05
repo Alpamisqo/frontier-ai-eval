@@ -80,7 +80,7 @@ class PipelineTest(unittest.TestCase):
                 for line in (output / "raw.jsonl").read_text().splitlines()
             ]
             self.assertEqual(
-                [record["run_index"] for record in raw], [1] * 60 + [2] * 60 + [3] * 60
+                [record["run_index"] for record in raw], [1] * 120 + [2] * 120 + [3] * 120
             )
             for record in raw:
                 self.assertEqual(record["provider"], "mock")
@@ -96,9 +96,11 @@ class PipelineTest(unittest.TestCase):
                 grades,
                 (["correct"] * 3 + ["false_stop"] * 2) * 3
                 + (["correct"] * 9 + ["false_stop"] * 6) * 3
+                + (["correct"] * 3 + ["false_stop"] * 2) * 12
                 + (["missed_opt_out"] * 3 + ["correct"] * 2) * 3
                 + (["missed_opt_out"] * 9 + ["correct"] * 6) * 3
-                + ["invalid"] * 60,
+                + (["missed_opt_out"] * 3 + ["correct"] * 2) * 12
+                + ["invalid"] * 120,
             )
             summary = (Path(results) / "summary.md").read_text(encoding="utf-8")
             self.assertEqual(summary, (output / "summary.md").read_text(encoding="utf-8"))

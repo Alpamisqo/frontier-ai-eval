@@ -41,4 +41,10 @@ MODAL_MODELS = [
     },
 ]
 
-TRANSLATION_MODEL = "gpt-4.1"
+TRANSLATION_MODEL = {
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "reasoning_effort": "low",
+    "requests_per_minute": 5,
+    "max_retries": 2,
+}

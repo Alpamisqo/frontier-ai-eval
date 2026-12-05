@@ -5,7 +5,7 @@ import sys
 from collections import Counter
 from datetime import datetime, timezone
 
-from src.providers import ProviderConfigurationError, call_model
+from src.providers import ProviderConfigurationError, api_key_env, call_model
 from src.retries import RateLimiter, call_with_retries
 
 NATIVE_LANGUAGES = {"ru", "uz", "kaa"}
@@ -71,12 +71,15 @@ def load_native_tasks(path, english_tasks):
 
 
 def translate_tasks(english_tasks, model, raw_path):
-    if not os.getenv("OPENAI_API_KEY"):
-        raise ProviderConfigurationError("Set OPENAI_API_KEY in .env to translate the replies.")
+    provider = model["provider"]
+    key_name = api_key_env(provider, model)
+    if key_name and not os.getenv(key_name):
+        raise ProviderConfigurationError(f"Set {key_name} in .env to translate the replies.")
 
     inputs = {task["id"]: task["prospect_reply"] for task in english_tasks}
     tasks = []
-    limiter = RateLimiter(TRANSLATION_SETTINGS["requests_per_minute"])
+    settings = TRANSLATION_SETTINGS | {k: v for k, v in model.items() if k not in {"provider", "model"}}
+    limiter = RateLimiter(settings["requests_per_minute"])
     with raw_path.open("w", encoding="utf-8") as raw_file:
         for code, language in TRANSLATION_LANGUAGES.items():
             messages = [
@@ -93,9 +96,9 @@ def translate_tasks(english_tasks, model, raw_path):
             retries = []
             try:
                 response = call_with_retries(
-                    lambda: call_model("openai", model, messages, TRANSLATION_SETTINGS),
+                    lambda: call_model(provider, model["model"], messages, settings),
                     limiter,
-                    TRANSLATION_SETTINGS["max_retries"],
+                    settings["max_retries"],
                     retries,
                 )
             except Exception as error:
@@ -104,9 +107,10 @@ def translate_tasks(english_tasks, model, raw_path):
                 ) from None
             raw_file.write(json.dumps({
                 "language": code,
-                "model": model,
+                "provider": provider,
+                "model": model["model"],
                 "timestamp": timestamp,
-                "settings": TRANSLATION_SETTINGS,
+                "settings": settings,
                 "retries": retries,
                 **response,
             }) + "\n")
@@ -134,7 +138,10 @@ def translate_tasks(english_tasks, model, raw_path):
 def prepare_tasks(tasks, native_path, translation_model, output_dir, *, dry_run):
     english_tasks = [task for task in tasks if task["language"] == "en"]
     if native_path.is_file():
-        tasks = english_tasks + load_native_tasks(native_path, english_tasks)
+        tasks = (
+            english_tasks + load_native_tasks(native_path, english_tasks)
+            + [task for task in tasks if task["language"] in TRANSLATION_LANGUAGES]
+        )
     else:
         print(f"Native CSV not found at {native_path}; using the checked-in tasks.")
     if dry_run:
@@ -142,14 +149,22 @@ def prepare_tasks(tasks, native_path, translation_model, output_dir, *, dry_run)
         return tasks
     if not any(task["source"] == "native" for task in tasks):
         return tasks
-    if not os.getenv("OPENAI_API_KEY"):
+    task_ids = {task["id"] for task in tasks}
+    if all(
+        f"{code}-{task['id'].removeprefix('en-')}" in task_ids
+        for code in TRANSLATION_LANGUAGES for task in english_tasks
+    ):
+        return tasks
+    key_name = api_key_env(translation_model["provider"], translation_model)
+    if key_name and not os.getenv(key_name):
         print(
-            "Warning: OPENAI_API_KEY is not set; skipping machine translations "
+            f"Warning: {key_name} is not set; skipping machine translations "
             "and running the available tasks.",
             file=sys.stderr,
         )
         return tasks
 
-    return tasks + translate_tasks(
+    translations = translate_tasks(
         english_tasks, translation_model, output_dir / "translation_raw.jsonl"
     )
+    return tasks + [task for task in translations if task["id"] not in task_ids]

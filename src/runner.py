@@ -14,7 +14,7 @@ def run_models(tasks, models, settings, raw_path, dry_run=False):
                 key: model[key]
                 for key in (
                     "base_url", "api_key_env", "json_mode", "temperature", "max_tokens",
-                    "requests_per_minute", "max_retries",
+                    "requests_per_minute", "max_retries", "reasoning_effort",
                 )
                 if key in model
             }
