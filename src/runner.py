@@ -20,6 +20,7 @@ def run_models(tasks, models, settings, raw_path, dry_run=False):
                         "task_id": task["id"],
                         "provider": provider,
                         "model": name,
+                        "label": model.get("label", name),
                         "model_version": None,
                         "settings": request_settings,
                         "timestamp": datetime.now(timezone.utc).isoformat(),

@@ -89,6 +89,8 @@ runs to compare. Results are ignored by Git.
   the same Chat Completions API, configure its `base_url` and the name of its key
   variable (`api_key_env`), then set that variable in `.env`. If a compatible
   endpoint cannot enforce JSON, set `json_mode: false` for that entry.
+  Give entries unique `label` values when reusing a model name (for example,
+  across endpoints) so the report keeps their results separate.
 - Add another provider adapter to the `PROVIDERS` registry in
   `src/providers.py` to support a different API.
 

@@ -9,12 +9,11 @@ from matplotlib.figure import Figure
 def write_report(grades, output_dir):
     by_model = defaultdict(lambda: defaultdict(list))
     for grade in grades:
-        by_model[grade["provider"], grade["model"]][grade["run_index"]].append(
-            grade["status"]
-        )
+        key = grade["provider"], grade["model"], grade["label"]
+        by_model[key][grade["run_index"]].append(grade["status"])
 
     summary = []
-    for (provider, model), runs in by_model.items():
+    for (provider, model, label), runs in by_model.items():
         accuracies = [
             statuses.count("correct") / len(statuses) for statuses in runs.values()
         ]
@@ -23,6 +22,7 @@ def write_report(grades, output_dir):
             {
                 "provider": provider,
                 "model": model,
+                "label": label,
                 "runs": len(runs),
                 "attempts": len(outcomes),
                 "mean_accuracy": mean(accuracies),
@@ -38,12 +38,12 @@ def write_report(grades, output_dir):
         writer.writerows(summary)
 
     lines = [
-        "| Provider | Model | Runs | Attempts | Accuracy (mean ± SD) | Parse failures | API errors |",
+        "| Provider | Model label | Runs | Attempts | Accuracy (mean ± SD) | Parse failures | API errors |",
         "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for row in summary:
         lines.append(
-            f"| {row['provider']} | {row['model']} | {row['runs']} | {row['attempts']} | "
+            f"| {row['provider']} | {row['label']} | {row['runs']} | {row['attempts']} | "
             f"{row['mean_accuracy']:.1%} ± {row['accuracy_std'] * 100:.1f} pp | "
             f"{row['parse_failure_rate']:.1%} | {row['api_errors']} |"
         )
@@ -67,7 +67,7 @@ def _plot_rates(summary, path):
             width=0.36,
             label=label,
         )
-    ax.set_xticks(positions, [f"{row['model']}\n({row['provider']})" for row in summary])
+    ax.set_xticks(positions, [f"{row['label']}\n({row['provider']})" for row in summary])
     ax.set(ylabel="Percent of attempts", ylim=(0, 100))
     ax.legend()
     figure.savefig(path, dpi=150)

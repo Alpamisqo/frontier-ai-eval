@@ -31,6 +31,19 @@ def load_tasks(path):
     return tasks
 
 
+def load_config(path):
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    seen = set()
+    for model in config["models"]:
+        label = model.setdefault("label", model["model"])
+        if label in seen:
+            raise ValueError(
+                f"Duplicate model label {label!r} in {path}. Set unique labels."
+            )
+        seen.add(label)
+    return config
+
+
 def write_jsonl(path, rows):
     with path.open("w", encoding="utf-8") as file:
         for row in rows:
@@ -44,8 +57,8 @@ def main():
     args = parser.parse_args()
 
     load_dotenv(ROOT / ".env")
-    config = yaml.safe_load((ROOT / "config/models.yaml").read_text(encoding="utf-8"))
     try:
+        config = load_config(ROOT / "config/models.yaml")
         tasks = load_tasks(ROOT / "data/tasks.jsonl")
     except ValueError as error:
         parser.error(str(error))

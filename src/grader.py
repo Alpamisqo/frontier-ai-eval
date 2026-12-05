@@ -22,6 +22,7 @@ def grade_responses(tasks, records):
             "category": task["category"],
             "provider": record["provider"],
             "model": record["model"],
+            "label": record.get("label", record["model"]),
             "run_index": record["run_index"],
             "status": status,
         }

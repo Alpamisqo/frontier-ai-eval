@@ -6,6 +6,7 @@ settings:
 models:
   - provider: openai
     model: gpt-4o-mini  # Example only; choose the real eval models later.
+    # label: openai-hosted  # Optional; defaults to the model name. Use unique labels.
     # base_url: https://your-provider.example/v1
     # api_key_env: COMPATIBLE_API_KEY
     # json_mode: false  # Only if this endpoint cannot force JSON.

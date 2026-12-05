@@ -8,9 +8,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from run_all import load_tasks, read_jsonl
+from run_all import load_config, load_tasks, read_jsonl
 from src.grader import grade_responses
 from src.providers import call_model
+from src.report import write_report
 from src.runner import run_models
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +24,41 @@ class PipelineTest(unittest.TestCase):
             path.write_text('{"id":"demo","expected":"A"}\n{"id":"demo","expected":"B"}\n')
             with self.assertRaisesRegex(ValueError, "Duplicate task ID 'demo'"):
                 load_tasks(path)
+
+    def test_repeated_model_names_need_distinct_labels_and_report_separately(self):
+        task = {
+            "id": "demo",
+            "category": "placeholder",
+            "prompt": "Pick A.",
+            "options": {"A": "A"},
+            "expected": "A",
+        }
+        config = {
+            "settings": {"n_runs": 1},
+            "models": [
+                {"provider": "openai", "model": "example", "base_url": "https://a.test/v1"},
+                {"provider": "openai", "model": "example", "base_url": "https://b.test/v1"},
+            ],
+        }
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            path = output / "models.yaml"
+            path.write_text(json.dumps(config))
+            with self.assertRaisesRegex(ValueError, "Duplicate model label 'example'"):
+                load_config(path)
+
+            config["models"][1]["label"] = "mirror"
+            path.write_text(json.dumps(config))
+            config = load_config(path)
+            raw_path = output / "raw.jsonl"
+            run_models([task], config["models"], config["settings"], raw_path, dry_run=True)
+            write_report(grade_responses([task], read_jsonl(raw_path)), output)
+            with (output / "summary.csv").open(newline="") as file:
+                rows = list(csv.DictReader(file))
+        self.assertEqual(
+            [(row["model"], row["label"], row["attempts"]) for row in rows],
+            [("example", "example", "1"), ("example", "mirror", "1")],
+        )
 
     def test_dry_run_writes_raw_responses_grades_table_and_chart(self):
         with TemporaryDirectory() as results:
