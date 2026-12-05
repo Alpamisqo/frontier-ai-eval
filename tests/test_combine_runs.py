@@ -110,8 +110,8 @@ class CombineRunsTest(unittest.TestCase):
             self.assertEqual([task["id"] for task in tasks], ["en-001", "ko-001"])
             self.assertEqual(len(raw), 3)
             summary = (output / "summary.md").read_text()
-            self.assertIn("- example/first: 2 tasks across 2 languages.", summary)
-            self.assertIn("- example/partial: 1 tasks across 1 languages.", summary)
+            self.assertIn("- example/first: 2 tasks across 2 languages; 1 repeat represented.", summary)
+            self.assertIn("- example/partial: 1 tasks across 1 languages; 1 repeat represented.", summary)
             self.assertNotIn("| example | partial | Language | ko |", summary)
 
     def test_opt_in_partial_run_reports_actual_and_planned_attempts(self):
@@ -139,3 +139,24 @@ class CombineRunsTest(unittest.TestCase):
             ])
             with self.assertRaisesRegex(ValueError, "unexpected task unknown"):
                 combine_runs([run], partial_runs=[run])
+
+    def test_combined_plan_preserves_different_repeat_counts_by_model(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            single = write_run(root, "single")
+            repeated = write_run(root, "repeated", n_runs=3, records=[
+                {"task_id": "en-001", "provider": "example", "model": "repeated",
+                 "run_index": index, "error": None, "text": '{"action":"stop"}'}
+                for index in (1, 2, 3)
+            ])
+            destination = root / "combined"
+            subprocess.run(
+                [sys.executable, str(ROOT / "combine_runs.py"), str(single), str(repeated),
+                 "--results-dir", str(destination)],
+                capture_output=True, text=True, check=True,
+            )
+            (output,) = [path for path in destination.iterdir() if path.is_dir()]
+            self.assertEqual(len(combine_runs([output])[1]), 4)
+            summary = (output / "summary.md").read_text()
+            self.assertIn("- example/single: 1 tasks across 1 languages; 1 repeat represented.", summary)
+            self.assertIn("- example/repeated: 1 tasks across 1 languages; 3 repeats represented.", summary)

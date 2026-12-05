@@ -63,10 +63,13 @@ translations. Check your provider's quota and billing before a full run.
 paid defaults. For the [Vercel AI Gateway free tier](https://vercel.com/ai-gateway/models?freeTier=true),
 select OpenAI GPT-5 Nano, Google Gemini 2.5 Flash, and OpenAI GPT-OSS 120B.
 Claude is not on the free tier, so this set has two OpenAI models and one
-Google model:
+Google model. Because of Gateway rate limits, the live free-tier evaluation
+uses **one run per task** for GPT-5 Nano and Gemini 2.5 Flash, and **three**
+for GPT-OSS 120B:
 
 ```sh
-uv run python run_all.py --models openai/gpt-5-nano google/gemini-2.5-flash openai/gpt-oss-120b
+uv run python run_all.py --models openai/gpt-5-nano google/gemini-2.5-flash --runs 1
+uv run python run_all.py --model openai/gpt-oss-120b --runs 3
 ```
 
 Modal models are optional and are not included in these commands. Individual
@@ -294,7 +297,8 @@ uv run --locked python run_all.py --models qwen llama gemma mistral \
 
 Pass the new timestamped run folder alongside the original one to
 `combine_runs.py`. It can merge disjoint task sets and report each model's
-coverage, but rejects conflicting task definitions or duplicate attempts.
+coverage and repeat count, but rejects conflicting task definitions or
+duplicate attempts.
 If a source run stopped early, list its folder both as an input and as
 `--partial-run <folder>`. The summary and charts are marked partial, and
 the summary gives recorded/planned attempt counts. Missing attempts are

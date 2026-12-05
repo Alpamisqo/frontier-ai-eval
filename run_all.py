@@ -90,7 +90,7 @@ def write_run_plan(output_dir, models, n_runs, *, dry_run=False):
                 "provider": "mock" if dry_run else model["provider"],
                 "model": model["model"],
                 "label": model.get("label", model["model"]),
-                **({"task_ids": model["task_ids"]} if "task_ids" in model else {}),
+                **{key: model[key] for key in ("task_ids", "n_runs") if key in model},
             }
             for model in models
         ],

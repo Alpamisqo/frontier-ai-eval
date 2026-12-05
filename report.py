@@ -93,7 +93,9 @@ def write_report(grades, output_dir, *, tasks=(), dry_run=False, partial_coverag
     lines.extend(["", "### Coverage", "", "Overall rates only include tasks attempted by each model.", ""])
     for (provider, label), languages in coverage.items():
         task_count = sum(len(task_ids) for task_ids in languages.values())
-        lines.append(f"- {provider}/{label}: {task_count} tasks across {len(languages)} languages.")
+        repeats = len(groups[provider, label, "Overall", "all"])
+        lines.append(f"- {provider}/{label}: {task_count} tasks across {len(languages)} languages; "
+                     f"{repeats} repeat{'s' if repeats != 1 else ''} represented.")
     (output_dir / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     sources = defaultdict(set)
     for task in tasks:

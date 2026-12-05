@@ -20,17 +20,21 @@ def _read_run_plan(run_dir, task_ids):
         plan = json.loads(path.read_text(encoding="utf-8"))
         n_runs = plan["n_runs"]
         models = {
-            _model_key(model): set(model.get("task_ids", task_ids)) for model in plan["models"]
+            _model_key(model): (set(model.get("task_ids", task_ids)), model.get("n_runs", n_runs))
+            for model in plan["models"]
         }
-        if type(n_runs) is not int or n_runs < 1 or not models or len(models) != len(plan["models"]):
+        if not models or len(models) != len(plan["models"]) or any(
+            type(repeats) is not int or repeats < 1 for _, repeats in models.values()
+        ):
             raise ValueError("Expected unique models and a positive integer n_runs.")
-        if any(not ids for ids in models.values()) or set().union(*models.values()) != task_ids:
+        model_tasks = [ids for ids, _ in models.values()]
+        if not all(model_tasks) or set().union(*model_tasks) != task_ids:
             raise ValueError("Planned model task IDs must cover exactly the task snapshot.")
     except FileNotFoundError:
         raise ValueError(f"{path}: missing run plan. Supply the original models and n_runs.") from None
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError(f"{path}: invalid run plan: {error}") from error
-    return models, n_runs
+    return models
 
 
 def combine_runs(run_dirs, *, partial_runs=()):
@@ -40,7 +44,7 @@ def combine_runs(run_dirs, *, partial_runs=()):
     tasks = {}
     raw = []
     combined_attempts = set()
-    repeat_counts = set()
+    repeat_counts = {}
     model_names = {}
     partial_coverage = []
     for run_dir in run_dirs:
@@ -50,12 +54,15 @@ def combine_runs(run_dirs, *, partial_runs=()):
             task_id = task["id"]
             if tasks.setdefault(task_id, task) != task:
                 raise ValueError(f"{run_dir}: task snapshot differs for {task_id}.")
-        models, n_runs = _read_run_plan(run_dir, {task["id"] for task in run_tasks})
-        for provider, label, name in models:
+        models = _read_run_plan(run_dir, {task["id"] for task in run_tasks})
+        for (provider, label, name), (_, repeats) in models.items():
             if model_names.setdefault((provider, label), name) != name:
                 raise ValueError(f"{run_dir}: model identity differs for {provider}/{label}.")
-        repeat_counts.add(n_runs)
-        planned_runs = {(model, index) for model in models for index in range(1, n_runs + 1)}
+            if repeat_counts.setdefault((provider, label), repeats) != repeats:
+                raise ValueError(f"{run_dir}: planned repeat count differs for {provider}/{label}.")
+        planned_runs = {
+            (model, index) for model, (_, repeats) in models.items() for index in range(1, repeats + 1)
+        }
         attempts = defaultdict(set)
         raw_path = run_dir / "raw.jsonl"
         records = [] if allow_partial and not raw_path.exists() else read_jsonl(raw_path)
@@ -64,7 +71,7 @@ def combine_runs(run_dirs, *, partial_runs=()):
             if model_run not in planned_runs:
                 raise ValueError(f"{run_dir}: unexpected model or repeat {model_run} in raw.jsonl.")
             task_id = record["task_id"]
-            if task_id not in models[model_run[0]]:
+            if task_id not in models[model_run[0]][0]:
                 raise ValueError(f"{run_dir}: unexpected task {task_id} for {model_run} in raw.jsonl.")
             key = model_run[0][:2], model_run[1], task_id
             if key in combined_attempts:
@@ -72,22 +79,20 @@ def combine_runs(run_dirs, *, partial_runs=()):
             combined_attempts.add(key)
             attempts[model_run].add(task_id)
         for model_run in sorted(planned_runs):
-            if not allow_partial and attempts[model_run] != models[model_run[0]]:
+            if not allow_partial and attempts[model_run] != models[model_run[0]][0]:
                 model, index = model_run
                 raise ValueError(
                     f"{run_dir}: incomplete run for planned model {model[1]!r}, repeat {index}; "
                     "attempts do not match the task snapshot."
                 )
         if allow_partial:
-            for model, task_ids in models.items():
-                completed = sum(len(attempts[model, index]) for index in range(1, n_runs + 1))
-                planned = len(task_ids) * n_runs
+            for model, (task_ids, repeats) in models.items():
+                completed = sum(len(attempts[model, index]) for index in range(1, repeats + 1))
+                planned = len(task_ids) * repeats
                 if completed < planned:
                     partial_coverage.append((run_dir, model[0], model[1], completed, planned))
         raw.extend(records)
 
-    if len(repeat_counts) != 1:
-        raise ValueError("Combined models must have the same run indices.")
     if not raw:
         raise ValueError("No recorded attempts to report.")
     mock_flags = {record["provider"] == "mock" for record in raw}
@@ -118,14 +123,19 @@ def main():
     write_jsonl(output_dir / "raw.jsonl", raw)
     write_jsonl(output_dir / "grades.jsonl", grades)
     model_tasks = defaultdict(set)
+    model_repeats = defaultdict(int)
     for record in raw:
-        model_tasks[_model_key(record)].add(record["task_id"])
+        model = _model_key(record)
+        model_tasks[model].add(record["task_id"])
+        model_repeats[model] = max(model_repeats[model], record["run_index"])
+    default_repeats = max(model_repeats.values())
     models = [
-        {"provider": provider, "label": label, "model": model, "task_ids": sorted(task_ids)}
+        {"provider": provider, "label": label, "model": model, "task_ids": sorted(task_ids),
+         "n_runs": model_repeats[provider, label, model]}
         for (provider, label, model), task_ids in model_tasks.items()
     ]
     if not partial_coverage:
-        write_run_plan(output_dir, models, max(record["run_index"] for record in raw))
+        write_run_plan(output_dir, models, default_repeats)
     (output_dir / "source_runs.json").write_text(
         json.dumps([str(path) for path in args.run_dirs], ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
