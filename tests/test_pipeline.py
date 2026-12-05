@@ -228,6 +228,16 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(model["provider"], "gemini")
         self.assertEqual(model["requests_per_minute"], 5)
 
+    def test_free_gateway_models_are_selectable_without_changing_paid_defaults(self):
+        labels = ["openai/gpt-5-nano", "google/gemini-2.5-flash", "openai/gpt-oss-120b"]
+        paid = select_models(None, dry_run=False)
+        self.assertTrue(set(labels).isdisjoint(model["model"] for model in paid))
+        self.assertEqual(select_models(labels, dry_run=False), [
+            {"provider": "gateway", "model": labels[0], "reasoning_effort": "minimal", "max_retries": 4},
+            {"provider": "gateway", "model": labels[1], "max_tokens": 512, "max_retries": 4},
+            {"provider": "gateway", "model": labels[2], "max_retries": 4},
+        ])
+
     def test_languages_filter_runs_only_selected_checked_in_tasks(self):
         with TemporaryDirectory() as results:
             subprocess.run(

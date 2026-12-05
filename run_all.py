@@ -8,7 +8,7 @@ from shutil import copyfile
 
 from dotenv import load_dotenv
 
-from config import AI_STUDIO_MODELS, MODAL_MODELS, MODELS, SETTINGS, TRANSLATION_MODEL
+from config import AI_STUDIO_MODELS, FREE_GATEWAY_MODELS, MODAL_MODELS, MODELS, SETTINGS, TRANSLATION_MODEL
 from grade import grade_responses
 from report import CHART_FILES, write_report
 from src.providers import ProviderConfigurationError
@@ -54,7 +54,7 @@ def select_models(labels, dry_run):
         models = MODELS
     else:
         by_label = {}
-        for model in MODELS + AI_STUDIO_MODELS + MODAL_MODELS:
+        for model in MODELS + FREE_GATEWAY_MODELS + AI_STUDIO_MODELS + MODAL_MODELS:
             by_label.setdefault(model.get("label", model["model"]), []).append(model)
         models = [model for label in labels for model in by_label[label]]
     validate_models(models)
@@ -111,7 +111,8 @@ def main():
         "--languages", nargs="+", metavar="CODE", help="Run only the selected checked-in languages.",
     )
     model_labels = dict.fromkeys(
-        model.get("label", model["model"]) for model in MODELS + AI_STUDIO_MODELS + MODAL_MODELS
+        model.get("label", model["model"])
+        for model in MODELS + FREE_GATEWAY_MODELS + AI_STUDIO_MODELS + MODAL_MODELS
     )
     model_group = parser.add_mutually_exclusive_group()
     model_group.add_argument(

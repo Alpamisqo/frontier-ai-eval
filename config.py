@@ -29,6 +29,26 @@ MODELS = [
     },
 ]
 
+FREE_GATEWAY_MODELS = [
+    {
+        "provider": "gateway",
+        "model": "openai/gpt-5-nano",
+        "reasoning_effort": "minimal",
+        "max_retries": 4,
+    },
+    {
+        "provider": "gateway",
+        "model": "google/gemini-2.5-flash",
+        "max_tokens": 512,
+        "max_retries": 4,
+    },
+    {
+        "provider": "gateway",
+        "model": "openai/gpt-oss-120b",
+        "max_retries": 4,
+    },
+]
+
 AI_STUDIO_MODELS = [
     {
         "provider": "gemini",

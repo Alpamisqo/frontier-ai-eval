@@ -59,8 +59,17 @@ If the dependencies are already installed in your Python environment,
 three times (810 eval requests per model), with no calls to regenerate
 translations. Check your provider's quota and billing before a full run.
 
-`config.py` lists GPT-6.1 Terra, Claude Sonnet 5, and Gemini 3.8 Flash.
-Modal models are optional and are not included in this command. Individual
+`config.py` keeps GPT-6.1 Terra, Claude Sonnet 5, and Gemini 3.8 Flash as the
+paid defaults. For the [Vercel AI Gateway free tier](https://vercel.com/ai-gateway/models?freeTier=true),
+select OpenAI GPT-5 Nano, Google Gemini 2.5 Flash, and OpenAI GPT-OSS 120B.
+Claude is not on the free tier, so this set has two OpenAI models and one
+Google model:
+
+```sh
+uv run python run_all.py --models openai/gpt-5-nano google/gemini-2.5-flash openai/gpt-oss-120b
+```
+
+Modal models are optional and are not included in these commands. Individual
 model entries can set
 `requests_per_minute` and `max_retries`. Retries back off on HTTP 429,
 HTTP 5xx, and timeouts, and are recorded in `raw.jsonl`. These settings do
