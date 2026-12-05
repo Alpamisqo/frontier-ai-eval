@@ -1,0 +1,10 @@
+{
+  "n_runs": 3,
+  "models": [
+    {
+      "provider": "gateway",
+      "model": "openai/gpt-oss-120b",
+      "label": "openai/gpt-oss-120b"
+    }
+  ]
+}

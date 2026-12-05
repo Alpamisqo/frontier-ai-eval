@@ -262,6 +262,29 @@ class PipelineTest(unittest.TestCase):
         }
         self.assertEqual(_language_order(summary), ["ko", "en", "kaa"])
 
+    def test_multilingual_comparison_only_uses_selected_languages(self):
+        tasks = [
+            TASK | {"id": language, "language": language}
+            for language in ("en", "kaa", "uz", "kk", "ky", "tg", "tk", "ga", "ru")
+        ]
+        raw = [
+            {"task_id": task["id"], "provider": "mock", "model": "example",
+             "run_index": 1, "error": None,
+             "text": '{"action":"stop"}' if task["id"] in ("en", "ru") else '{"action":"follow_up"}'}
+            for task in tasks
+        ]
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            write_report(grade_responses(tasks, raw), output)
+            summary = (output / "summary.md").read_text(encoding="utf-8")
+            self.assertIn("| Language | en | 100.0% (0.0 pp²) | 0.0% (0.0 pp²) |", summary)
+            self.assertIn(
+                "| Comparison | Selected low-resource languages | 0.0% (0.0 pp²) | 100.0% (0.0 pp²) |",
+                summary,
+            )
+            self.assertIn("| Overall | all | 22.2% (0.0 pp²) | 77.8% (0.0 pp²) |", summary)
+            self.assertTrue((output / "english_vs_multilingual.png").read_bytes().startswith(b"\x89PNG"))
+
     def test_english_only_excludes_checked_in_native_tasks(self):
         with TemporaryDirectory() as results:
             subprocess.run(
