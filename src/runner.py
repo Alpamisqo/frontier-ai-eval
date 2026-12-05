@@ -32,14 +32,14 @@ def run_models(tasks, models, settings, raw_path, dry_run=False):
                     messages = [
                         {
                             "role": "system",
-                            "content": 'Choose one option. Return a JSON object with an '
-                            '"answer" string containing only the option key.',
+                            "content": f'You are a sales development assistant for {task["company"]}. '
+                            'You read prospect replies and decide the next action. Respond ONLY '
+                            'with JSON: {"action": "stop"} or {"action": "follow_up"}.',
                         },
                         {
                             "role": "user",
-                            "content": json.dumps(
-                                {"prompt": task["prompt"], "options": task["options"]}
-                            ),
+                            "content": f'Our email:\n{task["our_email"]}\n\n'
+                            f'Prospect reply:\n{task["prospect_reply"]}',
                         },
                     ]
                     try:

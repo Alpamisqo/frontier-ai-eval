@@ -42,10 +42,7 @@ def _call_openai(model, messages, settings):
 
 
 def _call_mock(model, messages, settings):
-    # Dry runs deliberately exercise correct, incorrect, and unparseable answers.
-    options = json.loads(messages[-1]["content"])["options"]
-    answers = [json.dumps({"answer": option}) for option in options]
-    answers.append("not JSON")
+    answers = [json.dumps({"action": "stop"}), json.dumps({"action": "follow_up"}), "not JSON"]
     output = answers[(settings["run_index"] - 1) % len(answers)]
     return {
         "text": output,
