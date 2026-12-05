@@ -54,8 +54,20 @@ across runs. The missed-opt-out and false-stop rates use only tasks for which
 the corresponding error was possible.
 
 Five English examples verify the pipeline, not multilingual robustness or
-real-world compliance. The dedicated grader proof and charts are planned for
-later checkpoints. Run the existing pipeline regression tests with:
+real-world compliance. Charts are planned for a later checkpoint.
+
+## Grader proof
+
+The grader passed **14 of 14** hand-written cases in `tests/test_grader.py`,
+including correct actions, mistakes in both directions, JSON surrounded by
+prose or Markdown, capitalization and whitespace, and invalid outputs. No
+model API or key is needed to reproduce this:
+
+```sh
+uv run python -m unittest discover -s tests -p test_grader.py -v
+```
+
+To include the pipeline regression tests too:
 
 ```sh
 uv run python -m unittest discover -s tests -v
