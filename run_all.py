@@ -90,6 +90,7 @@ def write_run_plan(output_dir, models, n_runs, *, dry_run=False):
                 "provider": "mock" if dry_run else model["provider"],
                 "model": model["model"],
                 "label": model.get("label", model["model"]),
+                **({"task_ids": model["task_ids"]} if "task_ids" in model else {}),
             }
             for model in models
         ],
@@ -104,7 +105,11 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Run without calling APIs.")
     parser.add_argument("--results-dir", type=Path, default=ROOT / "results")
     parser.add_argument("--native-csv", type=Path, default=ROOT / "data/native_replies.csv")
-    parser.add_argument("--english-only", action="store_true", help="Skip native tasks and translations.")
+    language_group = parser.add_mutually_exclusive_group()
+    language_group.add_argument("--english-only", action="store_true", help="Skip native tasks and translations.")
+    language_group.add_argument(
+        "--languages", nargs="+", metavar="CODE", help="Run only the selected checked-in languages.",
+    )
     model_labels = dict.fromkeys(
         model.get("label", model["model"]) for model in MODELS + AI_STUDIO_MODELS + MODAL_MODELS
     )
@@ -138,6 +143,11 @@ def main():
     try:
         if args.english_only:
             tasks = [task for task in tasks if task["language"] == "en"]
+        elif args.languages:
+            missing = set(args.languages) - {task["language"] for task in tasks}
+            if missing:
+                raise ValueError(f"No checked-in tasks for languages: {', '.join(sorted(missing))}.")
+            tasks = [task for task in tasks if task["language"] in args.languages]
         elif args.limit is None:
             tasks = prepare_tasks(
                 tasks,
@@ -164,7 +174,7 @@ def main():
 
     grades = list(grade_responses(tasks, read_jsonl(raw_path)))
     write_jsonl(output_dir / "grades.jsonl", grades)
-    api_errors = write_report(grades, output_dir, dry_run=args.dry_run)
+    api_errors = write_report(grades, output_dir, tasks=tasks, dry_run=args.dry_run)
     summary = (output_dir / "summary.md").read_text(encoding="utf-8")
     for name in ("summary.md", *CHART_FILES):
         copyfile(output_dir / name, args.results_dir / name)

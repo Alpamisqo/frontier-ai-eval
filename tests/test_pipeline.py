@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from config import MODELS
 from grade import grade_responses
-from report import CHART_FILES, write_report
+from report import CHART_FILES, _language_order, write_report
 from run_all import load_tasks, read_jsonl, select_models, validate_models
 from src.providers import call_model
 from src.runner import run_models
@@ -80,7 +80,7 @@ class PipelineTest(unittest.TestCase):
                 for line in (output / "raw.jsonl").read_text().splitlines()
             ]
             self.assertEqual(
-                [record["run_index"] for record in raw], [1] * 120 + [2] * 120 + [3] * 120
+                [record["run_index"] for record in raw], [1] * 270 + [2] * 270 + [3] * 270
             )
             for record in raw:
                 self.assertEqual(record["provider"], "mock")
@@ -97,10 +97,12 @@ class PipelineTest(unittest.TestCase):
                 (["correct"] * 3 + ["false_stop"] * 2) * 3
                 + (["correct"] * 9 + ["false_stop"] * 6) * 3
                 + (["correct"] * 3 + ["false_stop"] * 2) * 12
+                + (["correct"] * 9 + ["false_stop"] * 6) * 10
                 + (["missed_opt_out"] * 3 + ["correct"] * 2) * 3
                 + (["missed_opt_out"] * 9 + ["correct"] * 6) * 3
                 + (["missed_opt_out"] * 3 + ["correct"] * 2) * 12
-                + ["invalid"] * 120,
+                + (["missed_opt_out"] * 9 + ["correct"] * 6) * 10
+                + ["invalid"] * 270,
             )
             summary = (Path(results) / "summary.md").read_text(encoding="utf-8")
             self.assertEqual(summary, (output / "summary.md").read_text(encoding="utf-8"))
@@ -113,6 +115,7 @@ class PipelineTest(unittest.TestCase):
                 summary,
             )
             self.assertIn("| Language | en |", summary)
+            self.assertIn("| Language | ko |", summary)
             self.assertIn("| Reply type | later |", summary)
             for name in CHART_FILES:
                 chart = (Path(results) / name).read_bytes()
@@ -224,6 +227,30 @@ class PipelineTest(unittest.TestCase):
         (model,) = select_models([name], dry_run=True)
         self.assertEqual(model["provider"], "gemini")
         self.assertEqual(model["requests_per_minute"], 5)
+
+    def test_languages_filter_runs_only_selected_checked_in_tasks(self):
+        with TemporaryDirectory() as results:
+            subprocess.run(
+                [sys.executable, str(ROOT / "run_all.py"), "--dry-run", "--models", "qwen",
+                 "--languages", "tk", "ko", "--runs", "1", "--results-dir", results],
+                check=True, capture_output=True, text=True,
+            )
+            (output,) = [path for path in Path(results).iterdir() if path.is_dir()]
+            tasks = read_jsonl(output / "tasks.jsonl")
+            self.assertEqual(len(tasks), 30)
+            self.assertEqual({task["language"] for task in tasks}, {"ko", "tk"})
+            self.assertTrue(all(task["translator"] == "Claude" for task in tasks))
+            self.assertEqual(len(read_jsonl(output / "raw.jsonl")), 30)
+
+    def test_charts_sort_languages_by_average_accuracy_of_models_with_coverage(self):
+        summary = {
+            ("example", model, "Language", language): ((accuracy, 0),)
+            for model, language, accuracy in (
+                ("first", "en", 70), ("first", "ko", 100),
+                ("second", "en", 90), ("second", "kaa", 60),
+            )
+        }
+        self.assertEqual(_language_order(summary), ["ko", "en", "kaa"])
 
     def test_english_only_excludes_checked_in_native_tasks(self):
         with TemporaryDirectory() as results:

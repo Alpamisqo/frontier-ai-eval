@@ -140,7 +140,7 @@ def prepare_tasks(tasks, native_path, translation_model, output_dir, *, dry_run)
     if native_path.is_file():
         tasks = (
             english_tasks + load_native_tasks(native_path, english_tasks)
-            + [task for task in tasks if task["language"] in TRANSLATION_LANGUAGES]
+            + [task for task in tasks if task["language"] not in NATIVE_LANGUAGES | {"en"}]
         )
     else:
         print(f"Native CSV not found at {native_path}; using the checked-in tasks.")

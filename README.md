@@ -23,6 +23,12 @@ under `results/` also contains the task snapshot, raw responses and metadata,
 grades, and its own summary. Four PNG charts are saved in both locations:
 accuracy by language; missed opt-outs by language and model; missed opt-outs
 by reply type; and missed explicit opt-outs by language and model.
+Language charts sort by mean accuracy across the models that ran each language.
+Green labels indicate native replies and purple labels indicate machine
+replies. H/M/L mark the configured high/medium/low resource groups, not AI
+adoption tiers. Coverage is reported separately; missing languages are not
+counted as failures, and overall rates with different coverage are not
+like-for-like comparisons.
 The dry run uses canned responses; its numbers
 are not a measure of model performance. It skips machine translation.
 
@@ -42,15 +48,15 @@ uv run python run_all.py --model google/gemini-3.8-flash --limit 5
 ```
 
 Run the three default frontier models through
-Vercel AI Gateway on all eight languages:
+Vercel AI Gateway on all 18 languages:
 
 ```sh
 uv run python run_all.py
 ```
 
 If the dependencies are already installed in your Python environment,
-`python run_all.py` is the same entry point. It runs 120 checked-in tasks
-three times (360 eval requests per model), with no calls to regenerate
+`python run_all.py` is the same entry point. It runs 270 checked-in tasks
+three times (810 eval requests per model), with no calls to regenerate
 translations. Check your provider's quota and billing before a full run.
 
 `config.py` lists GPT-6.1 Terra, Claude Sonnet 5, and Gemini 3.8 Flash.
@@ -117,7 +123,7 @@ uv run python run_all.py --models qwen --english-only --limit 5 --runs 1
 You should see `Results saved to` followed by a timestamped directory
 under `results/`, with five rows each in `raw.jsonl` and `grades.jsonl`.
 This command uses only the Modal endpoint; without `--english-only` and
-`--limit`, the eval uses all eight checked-in languages.
+`--limit`, the eval uses all 18 checked-in languages.
 
 After the Qwen smoke test succeeds, deploy Llama, Gemma, and Mistral using
 the same key. The deployments use the public
@@ -171,7 +177,17 @@ The other app names are `frontier-vllm-llama`, `frontier-vllm-gemma`, and
 The checked-in tasks contain 15 AI-written English replies and 60 translations
 in Spanish, Simplified Chinese, Hindi, and Modern Standard Arabic
 (`source: "machine"`), and 45 human-written replies in Russian, Uzbek, and
-Karakalpak (`source: "native"`). Each language has three examples per reply type.
+Karakalpak (`source: "native"`). They also contain 150 Claude translations of
+the native replies, supplied in [`data/new_languages.csv`](data/new_languages.csv)
+and tagged `source: "machine"`: Korean (`ko`), Japanese (`ja`), French (`fr`),
+Norwegian Bokmål (`nb`), Kazakh (`kk`), Kyrgyz (`ky`), Tajik (`tg`), Turkmen
+(`tk`), Irish (`ga`), and Malay (`ms`). Each language has 15 tasks, three for
+each reply type.
+
+The native tasks (Karakalpak, Uzbek, and Russian) use informal, real writing;
+the machine versions are cleaner. Compare Russian with Karakalpak and Uzbek
+to examine language differences while holding the native writing source fixed.
+This comparison does not by itself isolate causes.
 
 The original native speaker replies are in `data/native_replies.csv`:
 
@@ -247,7 +263,8 @@ To rerun these models, configure the [four Modal endpoints](#run-open-weight-mod
 and set an AI Studio `GEMINI_API_KEY`:
 
 ```sh
-uv run python run_all.py --models qwen llama gemma mistral gemini-3.1-flash-lite
+uv run python run_all.py --models qwen llama gemma mistral gemini-3.1-flash-lite \
+  --languages en kaa uz ru es zh hi ar
 ```
 
 To reproduce the published summary and charts from the committed responses
@@ -258,6 +275,17 @@ run folders to compare with the Gateway models when available:
 uv run python combine_runs.py results/modal-full/20261205T183734918721Z \
   results/ai-studio-flash-lite/20261205T185439457784Z
 ```
+
+To run only the 150 new tasks on Modal (1,800 attempts across four models):
+
+```sh
+uv run --locked python run_all.py --models qwen llama gemma mistral \
+  --languages ko ja fr nb kk ky tg tk ga ms --runs 3 --results-dir results/modal-new-languages
+```
+
+Pass the new timestamped run folder alongside the original one to
+`combine_runs.py`. It can merge disjoint task sets and report each model's
+coverage, but rejects conflicting task definitions or duplicate attempts.
 
 The command checks each model and repeat against the `run_plan.json`
 written before the first request, regrades the raw responses, and writes

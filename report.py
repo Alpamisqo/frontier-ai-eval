@@ -4,6 +4,8 @@ from statistics import mean, pvariance
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
+from config import LANGUAGE_RESOURCE_LEVELS
+
 CHART_FILES = (
     "accuracy_by_language.png",
     "missed_opt_out_heatmap.png",
@@ -40,11 +42,13 @@ def _format_metric(metric):
     return f"{average:.1f}% ({variance:.1f} pp²)"
 
 
-def write_report(grades, output_dir, *, dry_run=False):
+def write_report(grades, output_dir, *, tasks=(), dry_run=False):
     groups = defaultdict(lambda: defaultdict(list))
+    coverage = defaultdict(lambda: defaultdict(set))
     api_errors = 0
     for grade in grades:
         model = grade["provider"], grade["label"]
+        coverage[model][grade["language"]].add(grade["task_id"])
         for scope, value in (
             ("Overall", "all"),
             ("Language", grade["language"]),
@@ -75,8 +79,15 @@ def write_report(grades, output_dir, *, dry_run=False):
         summary[key] = tuple(_summarize_metric(values) for values in zip(*run_metrics))
         cells = (*key, *map(_format_metric, summary[key]))
         lines.append("| " + " | ".join(cells) + " |")
+    lines.extend(["", "### Coverage", "", "Overall rates only include tasks attempted by each model.", ""])
+    for (provider, label), languages in coverage.items():
+        task_count = sum(len(task_ids) for task_ids in languages.values())
+        lines.append(f"- {provider}/{label}: {task_count} tasks across {len(languages)} languages.")
     (output_dir / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    _write_charts(summary, output_dir, dry_run=dry_run)
+    sources = defaultdict(set)
+    for task in tasks:
+        sources[task["language"]].add(task.get("source"))
+    _write_charts(summary, output_dir, sources=sources, dry_run=dry_run)
     return api_errors
 
 
@@ -87,9 +98,34 @@ def _figure(title, dry_run, *, width=7, height=4):
     return figure, figure.subplots()
 
 
-def _write_charts(summary, output_dir, *, dry_run):
+def _language_order(summary):
+    accuracy = defaultdict(list)
+    for (_, _, scope, language), metrics in summary.items():
+        if scope == "Language":
+            accuracy[language].append(metrics[0][0])
+    return sorted(accuracy, key=lambda language: (-mean(accuracy[language]), language))
+
+
+def _label_languages(ax, languages, sources):
+    level_labels = {"high": "H", "medium": "M", "low": "L"}
+    labels = [
+        f"{language}\n{level_labels.get(LANGUAGE_RESOURCE_LEVELS.get(language), '–')}"
+        for language in languages
+    ]
+    ax.set_xticks(range(len(languages)), labels)
+    for language, tick in zip(languages, ax.get_xticklabels(), strict=True):
+        if sources.get(language) == {"native"}:
+            tick.set_color("#175c42")
+        elif sources.get(language) == {"machine"}:
+            tick.set_color("#563891")
+    ax.set_xlabel(
+        "Language (green: native; purple: machine) · Resource: H high, M medium, L low"
+    )
+
+
+def _write_charts(summary, output_dir, *, sources, dry_run):
     models = list(dict.fromkeys(key[:2] for key in summary))
-    languages = list(dict.fromkeys(key[3] for key in summary if key[2] == "Language"))
+    languages = _language_order(summary)
     if not models:
         return
 
@@ -98,15 +134,17 @@ def _write_charts(summary, output_dir, *, dry_run):
         metric = values[metric_index] if values else None
         return metric[0] if metric is not None else float("nan")
 
-    figure, ax = _figure("Accuracy by language", dry_run)
+    language_width = max(8, len(languages) * 0.54)
+    figure, ax = _figure("Accuracy by language", dry_run, width=language_width)
     for model in models:
         ax.plot(
-            languages,
+            range(len(languages)),
             [percent(model, "Language", language, 0) for language in languages],
             marker="o",
             label=model[1],
         )
-    ax.set(xlabel="Language", ylabel="Accuracy (%)", ylim=(0, 100))
+    _label_languages(ax, languages, sources)
+    ax.set(ylabel="Accuracy (%)", ylim=(0, 100))
     ax.legend()
     figure.savefig(output_dir / CHART_FILES[0], dpi=150)
 
@@ -115,16 +153,16 @@ def _write_charts(summary, output_dir, *, dry_run):
         (4, 3, "Missed explicit opt-out rate"),
     ):
         figure, ax = _figure(
-            f"{title} by language", dry_run, height=max(4, len(models) * 0.5)
+            f"{title} by language", dry_run, width=language_width, height=max(4, len(models) * 0.5)
         )
         values = [
             [percent(model, "Language", language, metric_index) for language in languages]
             for model in models
         ]
         image = ax.imshow(values, aspect="auto", cmap="OrRd", vmin=0, vmax=100)
-        ax.set_xticks(range(len(languages)), languages)
+        _label_languages(ax, languages, sources)
         ax.set_yticks(range(len(models)), [model[1] for model in models])
-        ax.set(xlabel="Language", ylabel="Model")
+        ax.set_ylabel("Model")
         for row, rates in enumerate(values):
             for column, rate in enumerate(rates):
                 ax.text(

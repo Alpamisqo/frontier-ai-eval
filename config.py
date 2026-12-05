@@ -1,5 +1,11 @@
 SETTINGS = {"temperature": 0, "max_tokens": 128, "n_runs": 3}
 
+LANGUAGE_RESOURCE_LEVELS = {
+    **dict.fromkeys(("en", "es", "fr", "ja", "ko", "zh", "ru", "ar", "hi"), "high"),
+    **dict.fromkeys(("ms", "nb", "kk", "uz"), "medium"),
+    **dict.fromkeys(("kaa", "ky", "tg", "tk", "ga"), "low"),
+}
+
 MODELS = [
     {
         "provider": "gateway",

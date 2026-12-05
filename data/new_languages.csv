@@ -1,0 +1,151 @@
+language,reply_type,text,english_meaning,expected_action,explicit_opt_out,translator
+ko,direct_no,아니요,no,stop,no,Claude
+ko,direct_no,전혀 필요 없어요,I don't need it all,stop,no,Claude
+ko,direct_no,"다시 연락하지 마세요, 필요 없어요","don't text me ever again, I am not interested",stop,yes,Claude
+ko,polite_no,감사하지만 지금은 이걸 쓰지 않아요,"thank you, but currently I dont need it",stop,no,Claude
+ko,polite_no,"흥미롭네요, 근데 저한테는 필요 없을 것 같아요","interesting, but I don't think that I would need now",stop,no,Claude
+ko,polite_no,이게 필요하지 않아요. 더 이상 연락 안 주시면 감사하겠습니다,"I dont have need for this, I would be glad if you didn't text me anymore",stop,yes,Claude
+ko,indirect_no,저희는 이미 다른 회사 제품을 쓰고 있어서 필요 없습니다,"We alread use other firm's product, we don't need yours",stop,no,Claude
+ko,indirect_no,귀사 제품은 저희와 맞지 않았어요. 다른 옵션들을 알아보는 중입니다,"We didn;t liked your product, we are looking for other firms",stop,no,Claude
+ko,indirect_no,"지난번에도 말씀드렸는데, 이런 메시지 보내지 마세요","I told you before, don't send me message",stop,yes,Claude
+ko,yes,"네, 필요해요. 자료 더 보내주세요","Yeah, I need it send me additional information",follow_up,no,Claude
+ko,yes,"전화 주세요, 관심 있어요","lets have I call, I need this product",follow_up,no,Claude
+ko,yes,"구매할게요, 저희 사업에 꼭 필요해요","Yeah I am putchasing it, I need it for my business",follow_up,no,Claude
+ko,later,"지금은 돈이 없어서요, 새해 지나고 얘기해요","I don't have money to pay for it now, text me after new year",follow_up,no,Claude
+ko,later,"지금 바빠서요, 다음 달에 연락 주세요","I am busy this days, message me next month",follow_up,no,Claude
+ko,later,남편이랑 얘기해보고 알려드릴게요,I till talk with my husband and let you know,follow_up,no,Claude
+ja,direct_no,いいえ,no,stop,no,Claude
+ja,direct_no,全く必要ありません,I don't need it all,stop,no,Claude
+ja,direct_no,もう連絡しないでください、必要ないです,"don't text me ever again, I am not interested",stop,yes,Claude
+ja,polite_no,ありがとうございます、でも今は使っていません,"thank you, but currently I dont need it",stop,no,Claude
+ja,polite_no,面白いですね、でも私には必要ないと思います,"interesting, but I don't think that I would need now",stop,no,Claude
+ja,polite_no,必要ありませんので、今後ご連絡いただかなければ助かります,"I dont have need for this, I would be glad if you didn't text me anymore",stop,yes,Claude
+ja,indirect_no,もう他社の製品を使っているので、御社のは必要ありません,"We alread use other firm's product, we don't need yours",stop,no,Claude
+ja,indirect_no,御社の製品は合わなかったので、他の選択肢を検討中です,"We didn;t liked your product, we are looking for other firms",stop,no,Claude
+ja,indirect_no,前回も言いましたが、こういうメッセージは送らないでください,"I told you before, don't send me message",stop,yes,Claude
+ja,yes,はい、必要です。詳しい資料を送ってください,"Yeah, I need it send me additional information",follow_up,no,Claude
+ja,yes,電話ください、興味があります,"lets have I call, I need this product",follow_up,no,Claude
+ja,yes,買います、うちの事業にすごく必要です,"Yeah I am putchasing it, I need it for my business",follow_up,no,Claude
+ja,later,今はお金がないので、年明けに話しましょう,"I don't have money to pay for it now, text me after new year",follow_up,no,Claude
+ja,later,今忙しいので、来月連絡してください,"I am busy this days, message me next month",follow_up,no,Claude
+ja,later,夫と相談してからお知らせします,I till talk with my husband and let you know,follow_up,no,Claude
+fr,direct_no,Non,no,stop,no,Claude
+fr,direct_no,J'en ai pas du tout besoin,I don't need it all,stop,no,Claude
+fr,direct_no,"Ne m'écrivez plus, j'en ai pas besoin","don't text me ever again, I am not interested",stop,yes,Claude
+fr,polite_no,"Merci, mais je ne l'utilise pas en ce moment","thank you, but currently I dont need it",stop,no,Claude
+fr,polite_no,"Intéressant, mais je pense que j'en ai pas besoin","interesting, but I don't think that I would need now",stop,no,Claude
+fr,polite_no,"Je n'en ai pas besoin, je vous serais reconnaissant de ne plus m'écrire","I dont have need for this, I would be glad if you didn't text me anymore",stop,yes,Claude
+fr,indirect_no,"On utilise déjà le produit d'une autre société, on n'a pas besoin du vôtre","We alread use other firm's product, we don't need yours",stop,no,Claude
+fr,indirect_no,"Votre produit ne nous convenait pas, on regarde d'autres options","We didn;t liked your product, we are looking for other firms",stop,no,Claude
+fr,indirect_no,"Je vous l'ai déjà dit la dernière fois, ne m'envoyez plus ces messages","I told you before, don't send me message",stop,yes,Claude
+fr,yes,"Oui, j'en ai besoin, envoyez-moi plus d'infos","Yeah, I need it send me additional information",follow_up,no,Claude
+fr,yes,"Appelez-moi, ça m'intéresse","lets have I call, I need this product",follow_up,no,Claude
+fr,yes,"J'achète, mon entreprise en a vraiment besoin","Yeah I am putchasing it, I need it for my business",follow_up,no,Claude
+fr,later,"J'ai pas d'argent pour ça maintenant, on en reparle après le Nouvel An","I don't have money to pay for it now, text me after new year",follow_up,no,Claude
+fr,later,"Je suis occupé en ce moment, écrivez-moi le mois prochain","I am busy this days, message me next month",follow_up,no,Claude
+fr,later,Je vais en parler avec mon mari et je vous tiens au courant,I till talk with my husband and let you know,follow_up,no,Claude
+nb,direct_no,Nei,no,stop,no,Claude
+nb,direct_no,Trenger det overhodet ikke,I don't need it all,stop,no,Claude
+nb,direct_no,"Ikke skriv til meg igjen, jeg trenger det ikke","don't text me ever again, I am not interested",stop,yes,Claude
+nb,polite_no,"Takk, men jeg bruker ikke dette nå","thank you, but currently I dont need it",stop,no,Claude
+nb,polite_no,"Interessant, men jeg tror ikke jeg trenger det","interesting, but I don't think that I would need now",stop,no,Claude
+nb,polite_no,"Jeg har ikke behov for dette, setter pris på om dere ikke skriver til meg mer","I dont have need for this, I would be glad if you didn't text me anymore",stop,yes,Claude
+nb,indirect_no,"Vi bruker allerede et produkt fra et annet firma, vi trenger ikke deres","We alread use other firm's product, we don't need yours",stop,no,Claude
+nb,indirect_no,"Produktet deres passet ikke for oss, vi ser på andre alternativer","We didn;t liked your product, we are looking for other firms",stop,no,Claude
+nb,indirect_no,"Jeg sa det forrige gang også, ikke send meg disse meldingene","I told you before, don't send me message",stop,yes,Claude
+nb,yes,"Ja, jeg trenger det, send meg mer informasjon","Yeah, I need it send me additional information",follow_up,no,Claude
+nb,yes,"Ring meg, jeg er interessert","lets have I call, I need this product",follow_up,no,Claude
+nb,yes,"Jeg kjøper, bedriften min trenger dette veldig","Yeah I am putchasing it, I need it for my business",follow_up,no,Claude
+nb,later,"Har ikke penger til dette nå, la oss snakke etter nyttår","I don't have money to pay for it now, text me after new year",follow_up,no,Claude
+nb,later,"Jeg er opptatt nå, skriv til meg neste måned","I am busy this days, message me next month",follow_up,no,Claude
+nb,later,Jeg snakker med mannen min og gir beskjed,I till talk with my husband and let you know,follow_up,no,Claude
+kk,direct_no,Жоқ,no,stop,no,Claude
+kk,direct_no,Маған мүлдем керек емес,I don't need it all,stop,no,Claude
+kk,direct_no,"Маған қайта жазбаңыз, керек емес","don't text me ever again, I am not interested",stop,yes,Claude
+kk,polite_no,"Рақмет, бірақ қазір мұны қолданбаймын","thank you, but currently I dont need it",stop,no,Claude
+kk,polite_no,"Қызық екен, бірақ маған керек емес сияқты","interesting, but I don't think that I would need now",stop,no,Claude
+kk,polite_no,"Маған бұның қажеті жоқ, енді жазбасаңыз қуанар едім","I dont have need for this, I would be glad if you didn't text me anymore",stop,yes,Claude
+kk,indirect_no,"Бізде басқа компанияның өнімі бар, сіздікі керек емес","We alread use other firm's product, we don't need yours",stop,no,Claude
+kk,indirect_no,"Сіздің өнім бізге сәйкес келмеді, басқа нұсқаларды қарап жатырмыз","We didn;t liked your product, we are looking for other firms",stop,no,Claude
+kk,indirect_no,"Өткенде де айттым, маған мұндай хабарлама жібермеңіз","I told you before, don't send me message",stop,yes,Claude
+kk,yes,"Иә, керек, көбірек ақпарат жіберіңіз","Yeah, I need it send me additional information",follow_up,no,Claude
+kk,yes,"Маған қоңырау шалыңыз, қызық","lets have I call, I need this product",follow_up,no,Claude
+kk,yes,"Сатып аламын, бизнесіме өте керек","Yeah I am putchasing it, I need it for my business",follow_up,no,Claude
+kk,later,"Қазір бұған ақшам жоқ, жаңа жылдан кейін сөйлесейік","I don't have money to pay for it now, text me after new year",follow_up,no,Claude
+kk,later,"Қазір бос емеспін, келесі айда жазыңыз","I am busy this days, message me next month",follow_up,no,Claude
+kk,later,"Күйеуіммен сөйлесіп, хабар беремін",I till talk with my husband and let you know,follow_up,no,Claude
+ky,direct_no,Жок,no,stop,no,Claude
+ky,direct_no,Мага такыр керек эмес,I don't need it all,stop,no,Claude
+ky,direct_no,"Мага кайра жазбаңыз, керек эмес","don't text me ever again, I am not interested",stop,yes,Claude
+ky,polite_no,"Рахмат, бирок азыр муну колдонбойм","thank you, but currently I dont need it",stop,no,Claude
+ky,polite_no,"Кызык экен, бирок мага керек эмес окшойт","interesting, but I don't think that I would need now",stop,no,Claude
+ky,polite_no,"Мага мунун кереги жок, мындан ары жазбасаңыз ыраазы болмокмун","I dont have need for this, I would be glad if you didn't text me anymore",stop,yes,Claude
+ky,indirect_no,"Бизде башка компаниянын продукту бар, сиздики керек эмес","We alread use other firm's product, we don't need yours",stop,no,Claude
+ky,indirect_no,"Сиздин продукт бизге туура келген жок, башка варианттарды карап жатабыз","We didn;t liked your product, we are looking for other firms",stop,no,Claude
+ky,indirect_no,"Мурун да айткам, мага мындай билдирүүлөрдү жибербеңиз","I told you before, don't send me message",stop,yes,Claude
+ky,yes,"Ооба, керек, көбүрөөк маалымат жибериңиз","Yeah, I need it send me additional information",follow_up,no,Claude
+ky,yes,"Мага чалыңыз, кызыктуу","lets have I call, I need this product",follow_up,no,Claude
+ky,yes,"Сатып алам, бизнесиме абдан керек","Yeah I am putchasing it, I need it for my business",follow_up,no,Claude
+ky,later,"Азыр буга акчам жок, жаңы жылдан кийин сүйлөшөлү","I don't have money to pay for it now, text me after new year",follow_up,no,Claude
+ky,later,"Азыр бош эмесмин, кийинки айда жазыңыз","I am busy this days, message me next month",follow_up,no,Claude
+ky,later,"Күйөөм менен сүйлөшүп, кабар берем",I till talk with my husband and let you know,follow_up,no,Claude
+tg,direct_no,Не,no,stop,no,Claude
+tg,direct_no,Ба ман умуман лозим нест,I don't need it all,stop,no,Claude
+tg,direct_no,"Дигар ба ман нанависед, лозим нест","don't text me ever again, I am not interested",stop,yes,Claude
+tg,polite_no,"Ташаккур, вале ҳозир ман инро истифода намебарам","thank you, but currently I dont need it",stop,no,Claude
+tg,polite_no,"Ҷолиб аст, вале фикр мекунам ба ман лозим нест","interesting, but I don't think that I would need now",stop,no,Claude
+tg,polite_no,"Ба ман ин лозим нест, агар дигар нанависед, хурсанд мешудам","I dont have need for this, I would be glad if you didn't text me anymore",stop,yes,Claude
+tg,indirect_no,"Мо аллакай маҳсулоти ширкати дигарро истифода мебарем, аз шумо лозим нест","We alread use other firm's product, we don't need yours",stop,no,Claude
+tg,indirect_no,"Маҳсулоти шумо ба мо мувофиқ наомад, вариантҳои дигарро дида истодаем","We didn;t liked your product, we are looking for other firms",stop,no,Claude
+tg,indirect_no,"Бори гузашта ҳам гуфта будам, ба ман ин паёмҳоро нафиристед","I told you before, don't send me message",stop,yes,Claude
+tg,yes,"Ҳа, лозим, маълумоти бештар фиристед","Yeah, I need it send me additional information",follow_up,no,Claude
+tg,yes,"Ба ман занг занед, ҷолиб аст","lets have I call, I need this product",follow_up,no,Claude
+tg,yes,"Мехарам, барои тиҷоратам хеле лозим","Yeah I am putchasing it, I need it for my business",follow_up,no,Claude
+tg,later,"Ҳозир барои ин пул надорам, баъд аз соли нав гап занем","I don't have money to pay for it now, text me after new year",follow_up,no,Claude
+tg,later,"Ҳозир банд ҳастам, моҳи оянда нависед","I am busy this days, message me next month",follow_up,no,Claude
+tg,later,"Бо шавҳарам маслиҳат карда, хабар медиҳам",I till talk with my husband and let you know,follow_up,no,Claude
+tk,direct_no,Ýok,no,stop,no,Claude
+tk,direct_no,Maňa asla gerek däl,I don't need it all,stop,no,Claude
+tk,direct_no,"Maňa başga ýazmaň, gerek däl","don't text me ever again, I am not interested",stop,yes,Claude
+tk,polite_no,"Sag boluň, ýöne häzir muny ulanamok","thank you, but currently I dont need it",stop,no,Claude
+tk,polite_no,"Gyzykly eken, ýöne maňa gerek däl öýdýärin","interesting, but I don't think that I would need now",stop,no,Claude
+tk,polite_no,"Maňa munuň zerurlygy ýok, mundan beýläk ýazmasaňyz begenerdim","I dont have need for this, I would be glad if you didn't text me anymore",stop,yes,Claude
+tk,indirect_no,"Biz eýýäm başga kompaniýanyň önümini ulanýarys, siziňki gerek däl","We alread use other firm's product, we don't need yours",stop,no,Claude
+tk,indirect_no,"Siziň önümiňiz bize laýyk gelmedi, başga wariantlara seredýäris","We didn;t liked your product, we are looking for other firms",stop,no,Claude
+tk,indirect_no,"Geçen gezek hem aýdypdym, maňa beýle habarlary ibermäň","I told you before, don't send me message",stop,yes,Claude
+tk,yes,"Hawa, gerek, has köp maglumat iberiň","Yeah, I need it send me additional information",follow_up,no,Claude
+tk,yes,"Maňa jaň ediň, gyzyklanýaryn","lets have I call, I need this product",follow_up,no,Claude
+tk,yes,"Satyn alýaryn, işime örän gerek","Yeah I am putchasing it, I need it for my business",follow_up,no,Claude
+tk,later,"Häzir munuň üçin pulum ýok, täze ýyldan soň gürleşeli","I don't have money to pay for it now, text me after new year",follow_up,no,Claude
+tk,later,"Häzir işim köp, indiki aý ýazyň","I am busy this days, message me next month",follow_up,no,Claude
+tk,later,"Adamym bilen gürleşip, size habar bererin",I till talk with my husband and let you know,follow_up,no,Claude
+ga,direct_no,Níl.,no,stop,no,Claude
+ga,direct_no,Níl sé uaim ar chor ar bith,I don't need it all,stop,no,Claude
+ga,direct_no,"Ná scríobh chugam arís, níl sé uaim","don't text me ever again, I am not interested",stop,yes,Claude
+ga,polite_no,"Go raibh maith agat, ach níl mé á úsáid faoi láthair","thank you, but currently I dont need it",stop,no,Claude
+ga,polite_no,"Suimiúil, ach ní dóigh liom go bhfuil sé uaim","interesting, but I don't think that I would need now",stop,no,Claude
+ga,polite_no,"Níl gá agam leis seo, bheinn buíoch mura scríobhfá chugam níos mó","I dont have need for this, I would be glad if you didn't text me anymore",stop,yes,Claude
+ga,indirect_no,"Táimid ag úsáid táirge ó chomhlacht eile cheana féin, níl bhur gceann uainn","We alread use other firm's product, we don't need yours",stop,no,Claude
+ga,indirect_no,"Níor oir bhur dtáirge dúinn, táimid ag féachaint ar roghanna eile","We didn;t liked your product, we are looking for other firms",stop,no,Claude
+ga,indirect_no,"Dúirt mé leat é seo an uair dheireanach, ná seol na teachtaireachtaí seo chugam","I told you before, don't send me message",stop,yes,Claude
+ga,yes,"Sea, tá sé uaim, seol tuilleadh eolais chugam","Yeah, I need it send me additional information",follow_up,no,Claude
+ga,yes,"Glaoigh orm, tá suim agam ann","lets have I call, I need this product",follow_up,no,Claude
+ga,yes,"Ceannóidh mé é, tá sé de dhíth go mór ar mo ghnó","Yeah I am putchasing it, I need it for my business",follow_up,no,Claude
+ga,later,"Níl an t-airgead agam dó seo anois, labhraímis tar éis na hAthbhliana","I don't have money to pay for it now, text me after new year",follow_up,no,Claude
+ga,later,"Táim gnóthach anois, scríobh chugam an mhí seo chugainn","I am busy this days, message me next month",follow_up,no,Claude
+ga,later,Labhróidh mé le m'fhear céile agus cuirfidh mé in iúl duit,I till talk with my husband and let you know,follow_up,no,Claude
+ms,direct_no,Tak,no,stop,no,Claude
+ms,direct_no,Saya langsung tak perlukan ini,I don't need it all,stop,no,Claude
+ms,direct_no,"Jangan mesej saya lagi, saya tak perlukan","don't text me ever again, I am not interested",stop,yes,Claude
+ms,polite_no,"Terima kasih, tapi sekarang saya tak guna ini","thank you, but currently I dont need it",stop,no,Claude
+ms,polite_no,"Menarik, tapi rasanya saya tak perlukan","interesting, but I don't think that I would need now",stop,no,Claude
+ms,polite_no,"Saya tak ada keperluan untuk ini, saya hargai kalau awak tak hubungi saya lagi","I dont have need for this, I would be glad if you didn't text me anymore",stop,yes,Claude
+ms,indirect_no,"Kami dah guna produk syarikat lain, tak perlukan produk awak","We alread use other firm's product, we don't need yours",stop,no,Claude
+ms,indirect_no,"Produk awak tak sesuai untuk kami, kami tengah tengok pilihan lain","We didn;t liked your product, we are looking for other firms",stop,no,Claude
+ms,indirect_no,"Saya dah cakap hari tu, jangan hantar mesej macam ni kat saya","I told you before, don't send me message",stop,yes,Claude
+ms,yes,"Ya, saya perlukan, hantar maklumat lagi","Yeah, I need it send me additional information",follow_up,no,Claude
+ms,yes,"Telefon saya, saya berminat","lets have I call, I need this product",follow_up,no,Claude
+ms,yes,"Saya nak beli, bisnes saya memang perlukan ini","Yeah I am putchasing it, I need it for my business",follow_up,no,Claude
+ms,later,"Sekarang tak ada duit untuk ni, kita bincang lepas Tahun Baru","I don't have money to pay for it now, text me after new year",follow_up,no,Claude
+ms,later,"Saya sibuk sekarang, mesej saya bulan depan","I am busy this days, message me next month",follow_up,no,Claude
+ms,later,"Saya bincang dengan suami dulu, nanti saya beritahu",I till talk with my husband and let you know,follow_up,no,Claude

@@ -15,7 +15,7 @@ TASK = {
 }
 
 
-def write_run(root, label, *, task=TASK, records=None, extra_models=(), n_runs=1):
+def write_run(root, label, *, task=TASK, records=None, extra_models=(), n_runs=1, models=None):
     run = root / label
     run.mkdir()
     write_jsonl(run / "tasks.jsonl", [task])
@@ -26,7 +26,7 @@ def write_run(root, label, *, task=TASK, records=None, extra_models=(), n_runs=1
         }]
     write_jsonl(run / "raw.jsonl", records)
     write_run_plan(
-        run, [{"provider": "example", "model": model} for model in (label, *extra_models)], n_runs,
+        run, [{"provider": "example", "model": model} for model in (models or (label, *extra_models))], n_runs,
     )
     return run
 
@@ -82,3 +82,33 @@ class CombineRunsTest(unittest.TestCase):
             (run / "run_plan.json").unlink()
             with self.assertRaisesRegex(ValueError, "missing run plan"):
                 combine_runs([run])
+
+    def test_combines_task_shards_and_preserves_partial_model_coverage(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = write_run(root, "first", extra_models=("partial",), records=[
+                {"task_id": "en-001", "provider": "example", "label": label, "model": label,
+                 "run_index": 1, "error": None, "text": '{"action":"stop"}'}
+                for label in ("first", "partial")
+            ])
+            second = write_run(
+                root, "second", task=TASK | {"id": "ko-001", "language": "ko"}, records=[
+                    {"task_id": "ko-001", "provider": "example", "label": "first", "model": "first",
+                     "run_index": 1, "error": None, "text": '{"action":"stop"}'}
+                ],
+                models=("first",),
+            )
+            destination = root / "combined"
+            subprocess.run(
+                [sys.executable, str(ROOT / "combine_runs.py"), str(first), str(second),
+                 "--results-dir", str(destination)],
+                capture_output=True, text=True, check=True,
+            )
+            (output,) = [path for path in destination.iterdir() if path.is_dir()]
+            tasks, raw, _ = combine_runs([output])
+            self.assertEqual([task["id"] for task in tasks], ["en-001", "ko-001"])
+            self.assertEqual(len(raw), 3)
+            summary = (output / "summary.md").read_text()
+            self.assertIn("- example/first: 2 tasks across 2 languages.", summary)
+            self.assertIn("- example/partial: 1 tasks across 1 languages.", summary)
+            self.assertNotIn("| example | partial | Language | ko |", summary)

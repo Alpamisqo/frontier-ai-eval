@@ -14,14 +14,18 @@ def _model_key(record):
     return record["provider"], record.get("label", record["model"]), record["model"]
 
 
-def _read_run_plan(run_dir):
+def _read_run_plan(run_dir, task_ids):
     path = run_dir / "run_plan.json"
     try:
         plan = json.loads(path.read_text(encoding="utf-8"))
         n_runs = plan["n_runs"]
-        models = [_model_key(model) for model in plan["models"]]
-        if type(n_runs) is not int or n_runs < 1 or not models or len(set(models)) != len(models):
+        models = {
+            _model_key(model): set(model.get("task_ids", task_ids)) for model in plan["models"]
+        }
+        if type(n_runs) is not int or n_runs < 1 or not models or len(models) != len(plan["models"]):
             raise ValueError("Expected unique models and a positive integer n_runs.")
+        if any(not ids for ids in models.values()) or set().union(*models.values()) != task_ids:
+            raise ValueError("Planned model task IDs must cover exactly the task snapshot.")
     except FileNotFoundError:
         raise ValueError(f"{path}: missing run plan. Supply the original models and n_runs.") from None
     except (KeyError, TypeError, ValueError) as error:
@@ -30,16 +34,21 @@ def _read_run_plan(run_dir):
 
 
 def combine_runs(run_dirs):
-    tasks = load_tasks(run_dirs[0] / "tasks.jsonl")
-    expected = {task["id"]: task for task in tasks}
+    tasks = {}
     raw = []
     combined_attempts = set()
     repeat_counts = set()
+    model_names = {}
     for run_dir in run_dirs:
         run_tasks = load_tasks(run_dir / "tasks.jsonl")
-        if {task["id"]: task for task in run_tasks} != expected:
-            raise ValueError(f"{run_dir}: task snapshot differs from the first run.")
-        models, n_runs = _read_run_plan(run_dir)
+        for task in run_tasks:
+            task_id = task["id"]
+            if tasks.setdefault(task_id, task) != task:
+                raise ValueError(f"{run_dir}: task snapshot differs for {task_id}.")
+        models, n_runs = _read_run_plan(run_dir, {task["id"] for task in run_tasks})
+        for provider, label, name in models:
+            if model_names.setdefault((provider, label), name) != name:
+                raise ValueError(f"{run_dir}: model identity differs for {provider}/{label}.")
         repeat_counts.add(n_runs)
         planned_runs = {(model, index) for model in models for index in range(1, n_runs + 1)}
         attempts = defaultdict(set)
@@ -55,7 +64,7 @@ def combine_runs(run_dirs):
             combined_attempts.add(key)
             attempts[model_run].add(task_id)
         for model_run in sorted(planned_runs):
-            if attempts[model_run] != expected.keys():
+            if attempts[model_run] != models[model_run[0]]:
                 model, index = model_run
                 raise ValueError(
                     f"{run_dir}: incomplete run for planned model {model[1]!r}, repeat {index}; "
@@ -68,7 +77,7 @@ def combine_runs(run_dirs):
     mock_flags = {record["provider"] == "mock" for record in raw}
     if len(mock_flags) != 1:
         raise ValueError("Cannot combine mock and live attempts.")
-    return tasks, raw, mock_flags.pop()
+    return list(tasks.values()), raw, mock_flags.pop()
 
 
 def main():
@@ -88,16 +97,19 @@ def main():
     write_jsonl(output_dir / "tasks.jsonl", tasks)
     write_jsonl(output_dir / "raw.jsonl", raw)
     write_jsonl(output_dir / "grades.jsonl", grades)
+    model_tasks = defaultdict(set)
+    for record in raw:
+        model_tasks[_model_key(record)].add(record["task_id"])
     models = [
-        {"provider": provider, "label": label, "model": model}
-        for provider, label, model in dict.fromkeys(map(_model_key, raw))
+        {"provider": provider, "label": label, "model": model, "task_ids": sorted(task_ids)}
+        for (provider, label, model), task_ids in model_tasks.items()
     ]
     write_run_plan(output_dir, models, max(record["run_index"] for record in raw))
     (output_dir / "source_runs.json").write_text(
         json.dumps([str(path) for path in args.run_dirs], ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    api_errors = write_report(grades, output_dir, dry_run=dry_run)
+    api_errors = write_report(grades, output_dir, tasks=tasks, dry_run=dry_run)
     for name in ("summary.md", *CHART_FILES):
         copyfile(output_dir / name, args.results_dir / name)
     print(f"Combined {len(raw)} attempts from {len(args.run_dirs)} run folders into {output_dir}")
