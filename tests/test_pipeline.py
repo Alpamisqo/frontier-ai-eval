@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from grade import grade_responses
 from report import CHART_FILES, write_report
-from run_all import load_tasks, read_jsonl, validate_models
+from run_all import load_tasks, read_jsonl, select_models, validate_models
 from src.providers import call_model
 from src.runner import run_models
 
@@ -143,6 +143,67 @@ class PipelineTest(unittest.TestCase):
         ]
         statuses = [grade["status"] for grade in grade_responses([TASK], records)]
         self.assertEqual(statuses, ["invalid", "api_error"])
+
+    def test_modal_smoke_options_run_only_five_english_tasks(self):
+        with TemporaryDirectory() as results:
+            native_csv = Path(results) / "native.csv"
+            native_csv.write_text("invalid native data\n", encoding="utf-8")
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "run_all.py"),
+                    "--models", "qwen",
+                    "--english-only",
+                    "--limit", "5",
+                    "--runs", "1",
+                    "--dry-run",
+                    "--results-dir", results,
+                    "--native-csv", str(native_csv),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            (output,) = [path for path in Path(results).iterdir() if path.is_dir()]
+            tasks = read_jsonl(output / "tasks.jsonl")
+            raw = read_jsonl(output / "raw.jsonl")
+            grades = read_jsonl(output / "grades.jsonl")
+        self.assertEqual([task["id"] for task in tasks], [f"en-{n:03d}" for n in range(1, 6)])
+        self.assertEqual(len(raw), 5)
+        self.assertEqual(len(grades), 5)
+        self.assertEqual({row["label"] for row in raw}, {"qwen"})
+        self.assertEqual({row["run_index"] for row in raw}, {1})
+
+    def test_modal_models_require_their_own_endpoint(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(ValueError, "MODAL_QWEN_BASE_URL"):
+                select_models(["qwen"], dry_run=False)
+            self.assertEqual(select_models(None, dry_run=False)[0]["model"], "gpt-4o-mini")
+        with patch.dict(os.environ, {"MODAL_QWEN_BASE_URL": "https://qwen.test/v1"}):
+            (model,) = select_models(["qwen"], dry_run=False)
+        self.assertEqual(model["base_url"], "https://qwen.test/v1")
+        self.assertEqual(model["api_key_env"], "VLLM_API_KEY")
+
+    def test_english_only_excludes_checked_in_native_tasks(self):
+        with TemporaryDirectory() as results:
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "run_all.py"),
+                    "--models", "qwen",
+                    "--english-only",
+                    "--runs", "1",
+                    "--dry-run",
+                    "--results-dir", results,
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            (output,) = [path for path in Path(results).iterdir() if path.is_dir()]
+            tasks = read_jsonl(output / "tasks.jsonl")
+        self.assertEqual(len(tasks), 15)
+        self.assertEqual({task["language"] for task in tasks}, {"en"})
 
     def test_runner_records_sdk_decode_error_and_continues(self):
         models = [{"provider": "openai", "model": "example"}]

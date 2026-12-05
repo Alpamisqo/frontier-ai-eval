@@ -4,4 +4,35 @@ MODELS = [
     {"provider": "openai", "model": "gpt-4o-mini"},
 ]
 
+MODAL_MODELS = [
+    {
+        "provider": "openai",
+        "model": "Qwen/Qwen2.5-7B-Instruct",
+        "label": "qwen",
+        "base_url_env": "MODAL_QWEN_BASE_URL",
+        "api_key_env": "VLLM_API_KEY",
+    },
+    {
+        "provider": "openai",
+        "model": "unsloth/Llama-3.1-8B-Instruct",
+        "label": "llama",
+        "base_url_env": "MODAL_LLAMA_BASE_URL",
+        "api_key_env": "VLLM_API_KEY",
+    },
+    {
+        "provider": "openai",
+        "model": "unsloth/gemma-3-4b-it",
+        "label": "gemma",
+        "base_url_env": "MODAL_GEMMA_BASE_URL",
+        "api_key_env": "VLLM_API_KEY",
+    },
+    {
+        "provider": "openai",
+        "model": "mistralai/Mistral-7B-Instruct-v0.3",
+        "label": "mistral",
+        "base_url_env": "MODAL_MISTRAL_BASE_URL",
+        "api_key_env": "VLLM_API_KEY",
+    },
+]
+
 TRANSLATION_MODEL = "gpt-4.1"
