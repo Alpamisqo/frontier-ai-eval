@@ -64,7 +64,7 @@ class PipelineTest(unittest.TestCase):
                     str(ROOT / "run_all.py"),
                     "--dry-run",
                     "--model",
-                    "gemini-3.1-flash-lite",
+                    "google/gemini-3.8-flash",
                     "--results-dir",
                     results,
                 ],
@@ -106,7 +106,7 @@ class PipelineTest(unittest.TestCase):
             self.assertEqual(summary, (output / "summary.md").read_text(encoding="utf-8"))
             self.assertIn("Mock run. These are not model performance results.", summary)
             self.assertIn(
-                "| mock | gemini-3.1-flash-lite | Overall | all | 33.3% (622.2 pp²) | "
+                "| mock | google/gemini-3.8-flash | Overall | all | 33.3% (622.2 pp²) | "
                 "33.3% (2222.2 pp²) | 33.3% (2222.2 pp²) | 33.3% (2222.2 pp²) | "
                 "33.3% (2222.2 pp²) |",
                 summary,
@@ -140,7 +140,7 @@ class PipelineTest(unittest.TestCase):
             completed = subprocess.run(
                 [
                     sys.executable, str(ROOT / "run_all.py"), "--dry-run", "--limit", "5",
-                    "--model", "gemini-3.1-flash-lite", "--results-dir", results,
+                    "--model", "google/gemini-3.8-flash", "--results-dir", results,
                 ],
                 check=True, capture_output=True, text=True,
             )
@@ -319,6 +319,24 @@ class PipelineTest(unittest.TestCase):
             max_tokens=512,
             reasoning_effort="minimal",
             response_format={"type": "json_object"},
+        )
+
+    def test_gateway_adapter_uses_shared_key_and_model_settings(self):
+        messages = [{"role": "user", "content": "Return JSON."}]
+        with patch.dict(os.environ, {"AI_GATEWAY_API_KEY": "unused-test-key"}, clear=True):
+            with patch("src.providers.OpenAI") as openai:
+                create = openai.return_value.__enter__.return_value.chat.completions.create
+                create.return_value.choices = []
+                call_model("gateway", "anthropic/claude-sonnet-5", messages, {
+                    "temperature": None, "max_tokens": 128, "reasoning_effort": "none",
+                })
+        openai.assert_called_once_with(
+            api_key="unused-test-key", base_url="https://ai-gateway.vercel.sh/v1",
+            max_retries=0, timeout=30.0,
+        )
+        create.assert_called_once_with(
+            model="anthropic/claude-sonnet-5", messages=messages, max_completion_tokens=128,
+            reasoning_effort="none", response_format={"type": "json_object"},
         )
 
     def test_runner_writes_retry_history_for_recovered_and_exhausted_attempts(self):

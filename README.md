@@ -26,8 +26,8 @@ by reply type; and missed explicit opt-outs by language and model.
 The dry run uses canned responses; its numbers
 are not a measure of model performance. It skips machine translation.
 
-For a live run, create a local key file and set your Google AI Studio
-`GEMINI_API_KEY` in it:
+For a live run, create a local key file and set your Vercel
+[`AI_GATEWAY_API_KEY`](https://vercel.com/docs/ai-gateway) in it:
 
 ```sh
 cp -n .env.example .env
@@ -38,10 +38,11 @@ Save the file, then try five English tasks (three runs per task) without
 running the rest of the suite:
 
 ```sh
-uv run python run_all.py --model gemini-3.1-flash-lite --limit 5
+uv run python run_all.py --model google/gemini-3.8-flash --limit 5
 ```
 
-To run all available tasks and configured models:
+**Reproduce the headline eval:** run the three default frontier models through
+Vercel AI Gateway on all eight languages:
 
 ```sh
 uv run python run_all.py
@@ -52,8 +53,9 @@ If the dependencies are already installed in your Python environment,
 three times (360 eval requests per model), with no calls to regenerate
 translations. Check your provider's quota and billing before a full run.
 
-`config.py` lists the models. Gemini is paced at five requests per minute by
-default, including retries. Individual model entries can set
+`config.py` lists GPT-6.1 Terra, Claude Sonnet 5, and Gemini 3.8 Flash.
+Modal models are optional and are not included in this command. Individual
+model entries can set
 `requests_per_minute` and `max_retries`. Retries back off on HTTP 429,
 HTTP 5xx, and timeouts, and are recorded in `raw.jsonl`. These settings do
 not override project-wide or daily quotas. Other OpenAI-compatible endpoints
@@ -114,9 +116,8 @@ uv run python run_all.py --models qwen --english-only --limit 5 --runs 1
 
 You should see `Results saved to` followed by a timestamped directory
 under `results/`, with five rows each in `raw.jsonl` and `grades.jsonl`.
-This command uses only the Modal endpoint; without `--english-only`,
-the eval can also use the checked-in native replies. Machine translations
-are skipped if you don't have an OpenAI key.
+This command uses only the Modal endpoint; without `--english-only` and
+`--limit`, the eval uses all eight checked-in languages.
 
 After the Qwen smoke test succeeds, deploy Llama, Gemma, and Mistral using
 the same key. The deployments use the public
@@ -219,3 +220,26 @@ To include the pipeline regression tests too:
 ```sh
 uv run python -m unittest discover -s tests -v
 ```
+
+### Human grader agreement
+
+After the full live run, export 30 seeded examples balanced across the
+available languages, models, and reply types:
+
+```sh
+uv run python human_check.py export results/<run-directory>
+```
+
+This writes `results/human_check.csv` without overwriting an existing review.
+Hide `grader_label` while reviewing, look up the task's expected action by
+`task_id` in `data/tasks.jsonl`, and fill only `human_label`: `correct` for
+a matching action, `missed_opt_out` for an incorrect follow-up, `false_stop`
+for an incorrect stop, or `invalid` for an unparseable action. JSON surrounded
+by extra text is still graded if the action can be extracted.
+
+```sh
+uv run python human_check.py score --summary results/summary.md
+```
+
+The command reports agreement out of 30 and adds it to the summary. Human
+agreement is pending until the independent labels are available.

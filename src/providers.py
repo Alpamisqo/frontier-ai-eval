@@ -4,7 +4,12 @@ import os
 from openai import OpenAI
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-API_KEY_ENVS = {"openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY"}
+GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1"
+API_KEY_ENVS = {
+    "openai": "OPENAI_API_KEY",
+    "gemini": "GEMINI_API_KEY",
+    "gateway": "AI_GATEWAY_API_KEY",
+}
 
 
 class ProviderConfigurationError(ValueError):
@@ -35,6 +40,16 @@ def _call_gemini(model, messages, settings):
     )
 
 
+def _call_gateway(model, messages, settings):
+    options = {}
+    if "reasoning_effort" in settings:
+        options["reasoning_effort"] = settings["reasoning_effort"]
+    return _call_openai_compatible(
+        "gateway", model, messages, {"base_url": GATEWAY_BASE_URL} | settings,
+        "max_completion_tokens", **options,
+    )
+
+
 def _call_openai_compatible(provider, model, messages, settings, token_parameter, **options):
     key_name = api_key_env(provider, settings)
     api_key = os.getenv(key_name)
@@ -44,10 +59,11 @@ def _call_openai_compatible(provider, model, messages, settings, token_parameter
     params = {
         "model": model,
         "messages": messages,
-        "temperature": settings["temperature"],
         token_parameter: settings["max_tokens"],
         **options,
     }
+    if settings["temperature"] is not None:
+        params["temperature"] = settings["temperature"]
     if settings.get("json_mode", True):
         params["response_format"] = {"type": "json_object"}
 
@@ -72,4 +88,6 @@ def _call_mock(model, messages, settings):
     }
 
 
-PROVIDERS = {"openai": _call_openai, "gemini": _call_gemini, "mock": _call_mock}
+PROVIDERS = {
+    "openai": _call_openai, "gemini": _call_gemini, "gateway": _call_gateway, "mock": _call_mock,
+}
