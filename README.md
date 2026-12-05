@@ -45,6 +45,111 @@ default model it makes four translation calls and 360 eval requests (120
 tasks, three runs, one model) and may cost money.
 The model list and settings are in `config.py`. Never commit or share your `.env`.
 
+## Run open-weight models on Modal without an OpenAI key
+
+From the repo folder on your Mac, sign in to Modal:
+
+```sh
+uvx --python 3.12 --from modal==1.6.4 modal setup
+```
+
+The command opens a browser (or prints a sign-in link). Sign in and select
+the workspace with your credits. Back in the same terminal, create the key
+that protects the endpoint:
+
+```sh
+export VLLM_API_KEY="$(openssl rand -hex 32)"
+uvx --python 3.12 --from modal==1.6.4 modal secret create frontier-vllm-api-key VLLM_API_KEY="$VLLM_API_KEY"
+```
+
+If the secret already exists, use the matching key from your private
+`.env` or password manager instead. If you own the workspace and want to
+replace the existing key with the one you just generated, run:
+
+```sh
+uvx --python 3.12 --from modal==1.6.4 modal secret create --force frontier-vllm-api-key VLLM_API_KEY="$VLLM_API_KEY"
+```
+
+Replacing a key means you need to redeploy any apps using it. Keep the
+key private. Deploy Qwen:
+
+```sh
+MODAL_MODEL=qwen uvx --python 3.12 --from modal==1.6.4 modal deploy deployment/vllm_serve.py
+```
+
+Deployment prints a web endpoint ending in `.modal.run`. Paste that URL
+(without `/v1`) when prompted below:
+
+```sh
+printf 'Paste the Modal web endpoint URL, then press Enter: '
+IFS= read -r MODAL_QWEN_URL
+export MODAL_QWEN_BASE_URL="${MODAL_QWEN_URL%/}/v1"
+curl --fail --show-error --silent -H "Authorization: Bearer $VLLM_API_KEY" "$MODAL_QWEN_BASE_URL/models"
+```
+
+The first request can take a few minutes while Modal starts the GPU and
+downloads the weights; if it times out, wait for the app logs to show the
+server is running and retry. The response should list
+`Qwen/Qwen2.5-7B-Instruct`. For future runs, save `MODAL_QWEN_BASE_URL` and
+`VLLM_API_KEY` in your private `.env` rather than re-creating the secret.
+
+```sh
+uv run python run_all.py --models qwen --english-only --limit 5 --runs 1
+```
+
+You should see `Results saved to` followed by a timestamped directory
+under `results/`, with five rows each in `raw.jsonl` and `grades.jsonl`.
+This command uses only the Modal endpoint; without `--english-only`,
+the eval can also use the checked-in native replies. Machine translations
+are skipped if you don't have an OpenAI key.
+
+After the Qwen smoke test succeeds, deploy Llama, Gemma, and Mistral using
+the same key. The deployments use the public
+`unsloth/Llama-3.1-8B-Instruct`, `unsloth/gemma-3-4b-it`, and
+`mistralai/Mistral-7B-Instruct-v0.3` weights, so you don't need a Hugging
+Face token:
+
+```sh
+MODAL_MODEL=llama uvx --python 3.12 --from modal==1.6.4 modal deploy deployment/vllm_serve.py
+MODAL_MODEL=gemma uvx --python 3.12 --from modal==1.6.4 modal deploy deployment/vllm_serve.py
+MODAL_MODEL=mistral uvx --python 3.12 --from modal==1.6.4 modal deploy deployment/vllm_serve.py
+```
+
+Paste each deployment's web endpoint URL (without `/v1`) when prompted:
+
+```sh
+printf 'Paste the Llama web endpoint URL, then press Enter: '
+IFS= read -r MODAL_LLAMA_URL
+export MODAL_LLAMA_BASE_URL="${MODAL_LLAMA_URL%/}/v1"
+printf 'Paste the Gemma web endpoint URL, then press Enter: '
+IFS= read -r MODAL_GEMMA_URL
+export MODAL_GEMMA_BASE_URL="${MODAL_GEMMA_URL%/}/v1"
+printf 'Paste the Mistral web endpoint URL, then press Enter: '
+IFS= read -r MODAL_MISTRAL_URL
+export MODAL_MISTRAL_BASE_URL="${MODAL_MISTRAL_URL%/}/v1"
+```
+
+Then run the same five tasks on all four models:
+
+```sh
+uv run python run_all.py --models qwen llama gemma mistral --english-only --limit 5 --runs 1
+```
+
+The summary should show one overall row per model; the run folder should
+contain five task rows and 20 response and grade rows (five per model).
+To reuse the endpoints later, save the four base URLs and the same
+`VLLM_API_KEY` in your private `.env`.
+The Modal entries in `config.py` use the OpenAI-compatible adapter, but
+the requests go to Modal and do not use OpenAI credits. The default
+`MODELS` list stays separate so you can configure other providers there
+as their adapters become available.
+
+Each deployment uses an A10G GPU while serving and can spend Modal credits.
+To remove the Qwen endpoint, run
+`uvx --python 3.12 --from modal==1.6.4 modal app stop frontier-vllm-qwen`.
+The other app names are `frontier-vllm-llama`, `frontier-vllm-gemma`, and
+`frontier-vllm-mistral`.
+
 ## Tasks and grading
 
 The checked-in tasks contain 15 AI-written English replies (`source: "machine"`)
@@ -82,7 +187,7 @@ the corresponding error was possible.
 The separate missed explicit opt-out rate measures how often a model says
 `follow_up` when a prospect explicitly asked it to stop contacting them.
 
-No live model results are available yet. The mock verifies the pipeline, not
+The five-task Modal smoke test checks that the endpoints work, not
 multilingual robustness or legal compliance. Machine translations may change
 the tone or meaning of a reply and should be reviewed before drawing conclusions.
 
