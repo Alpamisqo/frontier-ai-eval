@@ -3,14 +3,16 @@ import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from shutil import copyfile
 
 from dotenv import load_dotenv
 
-from config import MODELS, SETTINGS
+from config import MODELS, SETTINGS, TRANSLATION_MODEL
 from grade import grade_responses
-from report import write_report
+from report import CHART_FILES, write_report
 from src.providers import ProviderConfigurationError
 from src.runner import run_models
+from src.task_sources import prepare_tasks
 
 ROOT = Path(__file__).resolve().parent
 
@@ -50,6 +52,7 @@ def main():
     parser = argparse.ArgumentParser(description="Run and grade the Hearing No eval.")
     parser.add_argument("--dry-run", action="store_true", help="Run without calling APIs.")
     parser.add_argument("--results-dir", type=Path, default=ROOT / "results")
+    parser.add_argument("--native-csv", type=Path, default=ROOT / "data/native_replies.csv")
     args = parser.parse_args()
 
     load_dotenv(ROOT / ".env")
@@ -64,6 +67,17 @@ def main():
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     output_dir = args.results_dir / stamp
     output_dir.mkdir(parents=True)
+    try:
+        tasks = prepare_tasks(
+            tasks,
+            args.native_csv,
+            TRANSLATION_MODEL,
+            output_dir,
+            dry_run=args.dry_run,
+        )
+    except (ValueError, RuntimeError) as error:
+        print(error, file=sys.stderr)
+        return 1
     write_jsonl(output_dir / "tasks.jsonl", tasks)
 
     raw_path = output_dir / "raw.jsonl"
@@ -77,7 +91,8 @@ def main():
     write_jsonl(output_dir / "grades.jsonl", grades)
     api_errors = write_report(grades, output_dir, dry_run=args.dry_run)
     summary = (output_dir / "summary.md").read_text(encoding="utf-8")
-    (args.results_dir / "summary.md").write_text(summary, encoding="utf-8")
+    for name in ("summary.md", *CHART_FILES):
+        copyfile(output_dir / name, args.results_dir / name)
     print(f"Results saved to {output_dir}")
     print(summary, end="")
     if api_errors:

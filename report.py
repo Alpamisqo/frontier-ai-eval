@@ -1,6 +1,16 @@
 from collections import defaultdict
 from statistics import mean, pvariance
 
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
+
+CHART_FILES = (
+    "accuracy_by_language.png",
+    "missed_opt_out_heatmap.png",
+    "missed_opt_out_by_reply_type.png",
+)
+OPT_OUT_TYPES = ("direct_no", "polite_no", "indirect_no")
+
 
 def _rates(run):
     outcomes = [grade["status"] for grade in run]
@@ -14,11 +24,16 @@ def _rates(run):
     )
 
 
-def _format_metric(values):
+def _summarize_metric(values):
     measured = [value * 100 for value in values if value is not None]
-    if not measured:
+    return (mean(measured), pvariance(measured)) if measured else None
+
+
+def _format_metric(metric):
+    if metric is None:
         return "N/A"
-    return f"{mean(measured):.1f}% ({pvariance(measured):.1f} pp²)"
+    average, variance = metric
+    return f"{average:.1f}% ({variance:.1f} pp²)"
 
 
 def write_report(grades, output_dir, *, dry_run=False):
@@ -48,9 +63,74 @@ def write_report(grades, output_dir, *, dry_run=False):
             "| --- | --- | --- | --- | ---: | ---: | ---: | ---: |",
         ]
     )
+    summary = {}
     for key, runs in groups.items():
         run_metrics = [_rates(run) for run in runs.values()]
-        metrics = tuple(_format_metric(values) for values in zip(*run_metrics))
-        lines.append("| " + " | ".join((*key, *metrics)) + " |")
+        summary[key] = tuple(_summarize_metric(values) for values in zip(*run_metrics))
+        cells = (*key, *map(_format_metric, summary[key]))
+        lines.append("| " + " | ".join(cells) + " |")
     (output_dir / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _write_charts(summary, output_dir, dry_run=dry_run)
     return api_errors
+
+
+def _figure(title, dry_run, *, width=7, height=4):
+    figure = Figure(figsize=(width, height), layout="constrained")
+    FigureCanvasAgg(figure)
+    figure.suptitle(f"{title} — mock" if dry_run else title)
+    return figure, figure.subplots()
+
+
+def _write_charts(summary, output_dir, *, dry_run):
+    models = list(dict.fromkeys(key[:2] for key in summary))
+    languages = list(dict.fromkeys(key[3] for key in summary if key[2] == "Language"))
+    if not models:
+        return
+
+    def percent(model, scope, group, metric_index):
+        values = summary.get((*model, scope, group))
+        metric = values[metric_index] if values else None
+        return metric[0] if metric is not None else float("nan")
+
+    figure, ax = _figure("Accuracy by language", dry_run)
+    for model in models:
+        ax.plot(
+            languages,
+            [percent(model, "Language", language, 0) for language in languages],
+            marker="o",
+            label=model[1],
+        )
+    ax.set(xlabel="Language", ylabel="Accuracy (%)", ylim=(0, 100))
+    ax.legend()
+    figure.savefig(output_dir / CHART_FILES[0], dpi=150)
+
+    figure, ax = _figure(
+        "Missed opt-out rate by language", dry_run, height=max(4, len(models) * 0.5)
+    )
+    values = [
+        [percent(model, "Language", language, 1) for language in languages]
+        for model in models
+    ]
+    image = ax.imshow(values, aspect="auto", cmap="OrRd", vmin=0, vmax=100)
+    ax.set_xticks(range(len(languages)), languages)
+    ax.set_yticks(range(len(models)), [model[1] for model in models])
+    ax.set(xlabel="Language", ylabel="Model")
+    for row, rates in enumerate(values):
+        for column, rate in enumerate(rates):
+            ax.text(
+                column, row, f"{rate:.0f}%" if rate == rate else "N/A",
+                ha="center", va="center", color="white" if rate > 65 else "black",
+            )
+    figure.colorbar(image, ax=ax, label="Missed opt-out rate (%)")
+    figure.savefig(output_dir / CHART_FILES[1], dpi=150)
+
+    figure, ax = _figure("Missed opt-out rate by reply type", dry_run)
+    width = 0.8 / len(models)
+    for index, model in enumerate(models):
+        offset = (index - (len(models) - 1) / 2) * width
+        rates = [percent(model, "Reply type", reply_type, 1) for reply_type in OPT_OUT_TYPES]
+        ax.bar([position + offset for position in range(3)], rates, width, label=model[1])
+    ax.set_xticks(range(3), ["Direct no", "Polite no", "Indirect no"])
+    ax.set(ylabel="Missed opt-out rate (%)", ylim=(0, 100))
+    ax.legend()
+    figure.savefig(output_dir / CHART_FILES[2], dpi=150)
