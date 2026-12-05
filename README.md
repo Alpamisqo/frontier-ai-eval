@@ -230,7 +230,9 @@ available languages, models, and reply types:
 uv run python human_check.py export results/<run-directory>
 ```
 
-This writes `results/human_check.csv` without overwriting an existing review.
+This writes `results/human_check.csv` and a companion
+`results/human_check.csv.run-id` without overwriting an existing review.
+Keep the companion file with the CSV; it identifies the sampled run.
 Hide `grader_label` while reviewing, look up the task's expected action by
 `task_id` in `data/tasks.jsonl`, and fill only `human_label`: `correct` for
 a matching action, `missed_opt_out` for an incorrect follow-up, `false_stop`
@@ -241,5 +243,7 @@ by extra text is still graded if the action can be extracted.
 uv run python human_check.py score --summary results/summary.md
 ```
 
-The command reports agreement out of 30 and adds it to the summary. Human
-agreement is pending until the independent labels are available.
+The command reports agreement out of 30 and adds it only to a summary for
+the sampled run. If the latest summary is from a different run, pass the
+sampled run's timestamped `summary.md` instead. Human agreement is pending
+until the independent labels are available.

@@ -4,7 +4,7 @@ from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from human_check import FIELDS, agreement, sample_rows, write_sample
+from human_check import FIELDS, agreement, sample_rows, update_summary, write_sample
 
 
 class HumanCheckTest(unittest.TestCase):
@@ -46,7 +46,7 @@ class HumanCheckTest(unittest.TestCase):
         ]
         with TemporaryDirectory() as directory:
             path = Path(directory) / "human_check.csv"
-            write_sample(path, rows)
+            write_sample(path, rows, run_id="run-a")
             with path.open(encoding="utf-8", newline="") as file:
                 exported = list(csv.DictReader(file))
         self.assertEqual(
@@ -59,14 +59,32 @@ class HumanCheckTest(unittest.TestCase):
         row = dict.fromkeys(FIELDS, "") | {"task_id": "en-001", "grader_label": "correct"}
         with TemporaryDirectory() as directory:
             path = Path(directory) / "human_check.csv"
-            write_sample(path, [row] * 30)
+            write_sample(path, [row] * 30, run_id="run-a")
             with self.assertRaisesRegex(ValueError, "fill human_label"):
                 agreement(path)
             with self.assertRaises(FileExistsError):
-                write_sample(path, [row] * 30)
+                write_sample(path, [row] * 30, run_id="run-a")
             with path.open("w", encoding="utf-8", newline="") as file:
                 writer = csv.DictWriter(file, fieldnames=FIELDS)
                 writer.writeheader()
                 writer.writerows([row | {"human_label": " Correct "}] * 29)
                 writer.writerow(row | {"human_label": "invalid"})
             self.assertEqual(agreement(path), (29, 30))
+
+    def test_summary_update_refuses_missing_or_mismatched_run_ids(self):
+        result = "Human grader agreement: 29/30 (96.7%)."
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            csv_path = root / "human_check.csv"
+            summary = root / "summary.md"
+            wrong_run = "# Results\n\nRun ID: run-b\n"
+            summary.write_text(wrong_run, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Missing run ID file"):
+                update_summary(summary, csv_path, result)
+            write_sample(csv_path, [], run_id="run-a")
+            with self.assertRaisesRegex(ValueError, "Summary run ID does not match sampled run 'run-a'"):
+                update_summary(summary, csv_path, result)
+            self.assertEqual(summary.read_text(encoding="utf-8"), wrong_run)
+            summary.write_text("# Results\n\nRun ID: run-a\n", encoding="utf-8")
+            update_summary(summary, csv_path, result)
+            self.assertTrue(summary.read_text(encoding="utf-8").endswith(f"\n\n{result}\n"))

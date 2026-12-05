@@ -53,7 +53,7 @@ def write_report(grades, output_dir, *, dry_run=False):
             groups[(*model, scope, value)][grade["run_index"]].append(grade)
         api_errors += grade["status"] == "api_error"
 
-    lines = ["# Hearing No — results", ""]
+    lines = ["# Hearing No — results", "", f"Run ID: {output_dir.resolve().name}", ""]
     if dry_run:
         lines.extend(["**Mock run. These are not model performance results.**", ""])
     lines.extend(

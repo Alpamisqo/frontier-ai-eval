@@ -104,6 +104,7 @@ class PipelineTest(unittest.TestCase):
             )
             summary = (Path(results) / "summary.md").read_text(encoding="utf-8")
             self.assertEqual(summary, (output / "summary.md").read_text(encoding="utf-8"))
+            self.assertIn(f"Run ID: {output.name}\n", summary)
             self.assertIn("Mock run. These are not model performance results.", summary)
             self.assertIn(
                 "| mock | google/gemini-3.8-flash | Overall | all | 33.3% (622.2 pp²) | "
