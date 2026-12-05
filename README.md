@@ -206,43 +206,57 @@ the tone or meaning of a reply and should be reviewed before drawing conclusions
 
 ## Results
 
-The live Modal run evaluated **120 replies across eight languages, three
-times per model**. It produced 1,440 responses with no API errors or invalid
-outputs. The rates below use their eligible task sets as denominators.
+The four Modal models and Gemini Flash-Lite (Google AI Studio) each evaluated
+**120 replies across eight languages, three times per model**. The combined
+run produced 1,800 responses with no API errors or invalid outputs. The rates
+below use their eligible task sets as denominators.
 
-[Modal run folder](results/modal-full/20261205T183734918721Z) ·
-[Raw responses](results/modal-full/20261205T183734918721Z/raw.jsonl) ·
-[Full summary](results/modal-full/20261205T183734918721Z/summary.md)
+[Modal raw responses](results/modal-full/20261205T183734918721Z/raw.jsonl) ·
+[Flash-Lite raw responses](results/ai-studio-flash-lite/20261205T185439457784Z/raw.jsonl) ·
+[Combined run folder](results/combined-20261205T200735694896Z) ·
+[Combined summary](results/combined-20261205T200735694896Z/summary.md)
+
+Charts: [Accuracy by language](results/combined-20261205T200735694896Z/accuracy_by_language.png) ·
+[Missed opt-outs by language](results/combined-20261205T200735694896Z/missed_opt_out_heatmap.png) ·
+[Missed opt-outs by reply type](results/combined-20261205T200735694896Z/missed_opt_out_by_reply_type.png) ·
+[Missed explicit opt-outs](results/combined-20261205T200735694896Z/missed_explicit_opt_out_heatmap.png)
 
 | Model | Accuracy | Missed opt-outs | Missed explicit opt-outs | False stops | Invalid |
 | --- | ---: | ---: | ---: | ---: | ---: |
+| Gemini 3.1 Flash-Lite | 98.3% | 2.8% | 0.0% | 0.0% | 0.0% |
 | Mistral 7B | 95.0% | 1.4% | 0.0% | 10.4% | 0.0% |
 | Qwen 2.5 7B | 91.7% | 4.2% | 5.9% | 14.6% | 0.0% |
 | Gemma 3 4B | 89.2% | 0.0% | 0.0% | 27.1% | 0.0% |
 | Llama 3.1 8B | 87.8% | 9.3% | 0.0% | 16.7% | 0.0% |
 
 All four Modal models scored 100% in English, Chinese, and Arabic. In
-Karakalpak, accuracy fell to 53.3–73.3%. Qwen followed up on two of three
+Karakalpak, their accuracy fell to 53.3–73.3%. Qwen followed up on two of three
 explicit Karakalpak opt-outs in every repeat. Gemma respected every opt-out
-but stopped on 27.1% of replies that warranted a follow-up. With only 15
-distinct replies per language, these are examples of failures, not estimates
-of real-world error rates.
+but stopped on 27.1% of replies that warranted a follow-up. Flash-Lite scored
+93.3% in both Karakalpak and Uzbek and 100% in the other six languages. It
+missed one of nine expected stops in each of those two languages on every
+repeat, but none was an explicit opt-out. With only 15 distinct replies per
+language, these are examples of failures, not estimates of real-world error rates.
 
-Gemini Flash-Lite (AI Studio) and the GPT, Claude, and Gemini Gateway results
-are pending. Human grader agreement is also pending independent labels.
+Gateway GPT, Claude, and Gemini results are pending. Human grader agreement
+is also pending independent labels. The combined run includes a
+[30-row review sample](results/combined-20261205T200735694896Z/human_check.csv)
+and its [run-ID file](results/combined-20261205T200735694896Z/human_check.csv.run-id).
 
-To rerun the four published Modal models with the [endpoints configured](#run-open-weight-models-on-modal-without-an-openai-key):
+To rerun these models, configure the [four Modal endpoints](#run-open-weight-models-on-modal-without-an-openai-key)
+and set an AI Studio `GEMINI_API_KEY`:
 
 ```sh
-uv run python run_all.py --models qwen llama gemma mistral
+uv run python run_all.py --models qwen llama gemma mistral gemini-3.1-flash-lite
 ```
 
 To reproduce the published summary and charts from the committed responses
 without API calls, run this from the repository root. Add further timestamped
-run folders to compare with Flash-Lite or the Gateway models when available:
+run folders to compare with the Gateway models when available:
 
 ```sh
-uv run python combine_runs.py results/modal-full/20261205T183734918721Z
+uv run python combine_runs.py results/modal-full/20261205T183734918721Z \
+  results/ai-studio-flash-lite/20261205T185439457784Z
 ```
 
 The command checks each model and repeat against the `run_plan.json`
