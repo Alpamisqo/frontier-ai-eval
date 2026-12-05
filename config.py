@@ -1,5 +1,11 @@
 SETTINGS = {"temperature": 0, "max_tokens": 128, "n_runs": 3}
 
+LANGUAGE_RESOURCE_LEVELS = {
+    **dict.fromkeys(("en", "es", "fr", "ja", "ko", "zh", "ru", "ar", "hi"), "high"),
+    **dict.fromkeys(("ms", "nb", "kk", "uz"), "medium"),
+    **dict.fromkeys(("kaa", "ky", "tg", "tk", "ga"), "low"),
+}
+
 MODELS = [
     {
         "provider": "gateway",
@@ -20,6 +26,26 @@ MODELS = [
         "reasoning_effort": "low",
         "max_tokens": 512,
         "max_retries": 2,
+    },
+]
+
+FREE_GATEWAY_MODELS = [
+    {
+        "provider": "gateway",
+        "model": "openai/gpt-5-nano",
+        "reasoning_effort": "minimal",
+        "max_retries": 4,
+    },
+    {
+        "provider": "gateway",
+        "model": "google/gemini-2.5-flash",
+        "max_tokens": 512,
+        "max_retries": 4,
+    },
+    {
+        "provider": "gateway",
+        "model": "openai/gpt-oss-120b",
+        "max_retries": 4,
     },
 ]
 

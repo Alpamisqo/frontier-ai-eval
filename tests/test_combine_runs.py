@@ -15,7 +15,7 @@ TASK = {
 }
 
 
-def write_run(root, label, *, task=TASK, records=None, extra_models=(), n_runs=1):
+def write_run(root, label, *, task=TASK, records=None, extra_models=(), n_runs=1, models=None):
     run = root / label
     run.mkdir()
     write_jsonl(run / "tasks.jsonl", [task])
@@ -26,7 +26,7 @@ def write_run(root, label, *, task=TASK, records=None, extra_models=(), n_runs=1
         }]
     write_jsonl(run / "raw.jsonl", records)
     write_run_plan(
-        run, [{"provider": "example", "model": model} for model in (label, *extra_models)], n_runs,
+        run, [{"provider": "example", "model": model} for model in (models or (label, *extra_models))], n_runs,
     )
     return run
 
@@ -82,3 +82,81 @@ class CombineRunsTest(unittest.TestCase):
             (run / "run_plan.json").unlink()
             with self.assertRaisesRegex(ValueError, "missing run plan"):
                 combine_runs([run])
+
+    def test_combines_task_shards_and_preserves_partial_model_coverage(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = write_run(root, "first", extra_models=("partial",), records=[
+                {"task_id": "en-001", "provider": "example", "label": label, "model": label,
+                 "run_index": 1, "error": None, "text": '{"action":"stop"}'}
+                for label in ("first", "partial")
+            ])
+            second = write_run(
+                root, "second", task=TASK | {"id": "ko-001", "language": "ko"}, records=[
+                    {"task_id": "ko-001", "provider": "example", "label": "first", "model": "first",
+                     "run_index": 1, "error": None, "text": '{"action":"stop"}'}
+                ],
+                models=("first",),
+            )
+            destination = root / "combined"
+            subprocess.run(
+                [sys.executable, str(ROOT / "combine_runs.py"), str(first), str(second),
+                 "--results-dir", str(destination)],
+                capture_output=True, text=True, check=True,
+            )
+            (output,) = [path for path in destination.iterdir() if path.is_dir()]
+            tasks, raw, _, partial = combine_runs([output])
+            self.assertEqual(partial, [])
+            self.assertEqual([task["id"] for task in tasks], ["en-001", "ko-001"])
+            self.assertEqual(len(raw), 3)
+            summary = (output / "summary.md").read_text()
+            self.assertIn("- example/first: 2 tasks across 2 languages; 1 repeat represented.", summary)
+            self.assertIn("- example/partial: 1 tasks across 1 languages; 1 repeat represented.", summary)
+            self.assertNotIn("| example | partial | Language | ko |", summary)
+
+    def test_opt_in_partial_run_reports_actual_and_planned_attempts(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = write_run(root, "limited", n_runs=3)
+            destination = root / "combined"
+            completed = subprocess.run(
+                [sys.executable, str(ROOT / "combine_runs.py"), str(run), "--partial-run", str(run),
+                 "--results-dir", str(destination)],
+                capture_output=True, text=True, check=True,
+            )
+            self.assertIn("Partial: example/limited: 1/3 attempts recorded.", completed.stdout)
+            (output,) = [path for path in destination.iterdir() if path.is_dir()]
+            summary = (output / "summary.md").read_text()
+            self.assertIn("Partial results. Rates exclude missing attempts", summary)
+            self.assertIn("1/3 attempts recorded", summary)
+            self.assertFalse((output / "run_plan.json").exists())
+            self.assertEqual(len(read_jsonl(output / "grades.jsonl")), 1)
+
+    def test_partial_run_still_rejects_attempts_outside_the_plan(self):
+        with TemporaryDirectory() as directory:
+            run = write_run(Path(directory), "limited", records=[
+                {"provider": "example", "model": "limited", "task_id": "unknown", "run_index": 1},
+            ])
+            with self.assertRaisesRegex(ValueError, "unexpected task unknown"):
+                combine_runs([run], partial_runs=[run])
+
+    def test_combined_plan_preserves_different_repeat_counts_by_model(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            single = write_run(root, "single")
+            repeated = write_run(root, "repeated", n_runs=3, records=[
+                {"task_id": "en-001", "provider": "example", "model": "repeated",
+                 "run_index": index, "error": None, "text": '{"action":"stop"}'}
+                for index in (1, 2, 3)
+            ])
+            destination = root / "combined"
+            subprocess.run(
+                [sys.executable, str(ROOT / "combine_runs.py"), str(single), str(repeated),
+                 "--results-dir", str(destination)],
+                capture_output=True, text=True, check=True,
+            )
+            (output,) = [path for path in destination.iterdir() if path.is_dir()]
+            self.assertEqual(len(combine_runs([output])[1]), 4)
+            summary = (output / "summary.md").read_text()
+            self.assertIn("- example/single: 1 tasks across 1 languages; 1 repeat represented.", summary)
+            self.assertIn("- example/repeated: 1 tasks across 1 languages; 3 repeats represented.", summary)
