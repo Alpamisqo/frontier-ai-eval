@@ -6,6 +6,7 @@ from collections import Counter
 from datetime import datetime, timezone
 
 from src.providers import ProviderConfigurationError, call_model
+from src.retries import RateLimiter, call_with_retries
 
 NATIVE_LANGUAGES = {"ru", "uz", "kaa"}
 TRANSLATION_LANGUAGES = {
@@ -14,7 +15,9 @@ TRANSLATION_LANGUAGES = {
     "hi": "Hindi",
     "ar": "Modern Standard Arabic",
 }
-TRANSLATION_SETTINGS = {"temperature": 0, "max_tokens": 4096}
+TRANSLATION_SETTINGS = {
+    "temperature": 0, "max_tokens": 4096, "requests_per_minute": 5, "max_retries": 2,
+}
 
 
 def load_native_tasks(path, english_tasks):
@@ -73,6 +76,7 @@ def translate_tasks(english_tasks, model, raw_path):
 
     inputs = {task["id"]: task["prospect_reply"] for task in english_tasks}
     tasks = []
+    limiter = RateLimiter(TRANSLATION_SETTINGS["requests_per_minute"])
     with raw_path.open("w", encoding="utf-8") as raw_file:
         for code, language in TRANSLATION_LANGUAGES.items():
             messages = [
@@ -86,8 +90,14 @@ def translate_tasks(english_tasks, model, raw_path):
                 {"role": "user", "content": json.dumps(inputs, ensure_ascii=False)},
             ]
             timestamp = datetime.now(timezone.utc).isoformat()
+            retries = []
             try:
-                response = call_model("openai", model, messages, TRANSLATION_SETTINGS)
+                response = call_with_retries(
+                    lambda: call_model("openai", model, messages, TRANSLATION_SETTINGS),
+                    limiter,
+                    TRANSLATION_SETTINGS["max_retries"],
+                    retries,
+                )
             except Exception as error:
                 raise RuntimeError(
                     f"Translation request for {code} failed ({type(error).__name__})."
@@ -97,6 +107,7 @@ def translate_tasks(english_tasks, model, raw_path):
                 "model": model,
                 "timestamp": timestamp,
                 "settings": TRANSLATION_SETTINGS,
+                "retries": retries,
                 **response,
             }) + "\n")
             raw_file.flush()

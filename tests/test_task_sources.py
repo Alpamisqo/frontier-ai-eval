@@ -124,7 +124,10 @@ class TaskSourcesTest(unittest.TestCase):
             path = output / "native_replies.csv"
             path.write_text(NATIVE_FIXTURE, encoding="utf-8")
             with patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"}):
-                with patch("src.task_sources.call_model", side_effect=fake_call) as call:
+                with (
+                    patch("src.task_sources.call_model", side_effect=fake_call) as call,
+                    patch("src.retries.time.sleep"),
+                ):
                     tasks = prepare_tasks(self.english, path, "test-model", output, dry_run=False)
             records = read_jsonl(output / "translation_raw.jsonl")
             self.assertEqual(call.call_count, 4)
@@ -139,6 +142,35 @@ class TaskSourcesTest(unittest.TestCase):
                 self.assertEqual(translated[0]["prospect_reply"], "Test translation of en-001")
                 self.assertEqual(translated[0]["our_email"], self.english[0]["our_email"])
                 self.assertEqual(translated[0]["english_meaning"], self.english[0]["prospect_reply"])
+
+    def test_translation_retries_transient_api_errors(self):
+        class RateLimitError(Exception):
+            status_code = 429
+
+        class ServiceUnavailableError(Exception):
+            status_code = 503
+
+        response = {
+            "text": json.dumps({task["id"]: "Test translation" for task in self.english}),
+        }
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "raw.jsonl"
+            with (
+                patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"}),
+                patch(
+                    "src.task_sources.call_model",
+                    side_effect=[RateLimitError(), ServiceUnavailableError(), *([response] * 4)],
+                ) as call,
+                patch("src.retries.time.monotonic", return_value=0),
+                patch("src.retries.time.sleep") as sleep,
+            ):
+                tasks = translate_tasks(self.english, "test-model", path)
+            first, *rest = read_jsonl(path)
+        self.assertEqual(len(tasks), 60)
+        self.assertEqual(call.call_count, 6)
+        self.assertEqual([args[0][0] for args in sleep.call_args_list], [1, 12, 2, 12, 12, 12, 12])
+        self.assertEqual([retry["status_code"] for retry in first["retries"]], [429, 503])
+        self.assertTrue(all(not record["retries"] for record in rest))
 
     def test_incomplete_translation_is_saved_and_rejected(self):
         response = {"text": '{"en-001":"Incomplete test translation"}', "response": {}}

@@ -41,6 +41,12 @@ def validate_models(models):
         if label in seen:
             raise ValueError(f"Duplicate model label {label!r} in config.py. Set unique labels.")
         seen.add(label)
+        rpm = model.get("requests_per_minute")
+        if rpm is not None and (not isinstance(rpm, int) or rpm < 1):
+            raise ValueError(f"{label!r}: requests_per_minute must be a positive integer.")
+        retries = model.get("max_retries", 0)
+        if not isinstance(retries, int) or retries < 0:
+            raise ValueError(f"{label!r}: max_retries must be a non-negative integer.")
 
 
 def select_models(labels, dry_run):
@@ -82,12 +88,18 @@ def main():
     parser.add_argument("--results-dir", type=Path, default=ROOT / "results")
     parser.add_argument("--native-csv", type=Path, default=ROOT / "data/native_replies.csv")
     parser.add_argument("--english-only", action="store_true", help="Skip native tasks and translations.")
-    parser.add_argument(
+    model_labels = dict.fromkeys(model.get("label", model["model"]) for model in MODELS + MODAL_MODELS)
+    model_group = parser.add_mutually_exclusive_group()
+    model_group.add_argument(
+        "--model", dest="models", nargs=1, choices=model_labels,
+        help="Run only this configured model.",
+    )
+    model_group.add_argument(
         "--models", nargs="+",
-        choices=dict.fromkeys(model.get("label", model["model"]) for model in MODELS + MODAL_MODELS),
+        choices=model_labels,
         help="Run only the specified models (default: MODELS in config.py).",
     )
-    parser.add_argument("--limit", type=positive_int, help="Run only the first N prepared tasks.")
+    parser.add_argument("--limit", type=positive_int, help="Run only the first N checked-in tasks; skip translation.")
     parser.add_argument("--runs", type=positive_int, help="Override the number of runs per task.")
     args = parser.parse_args()
 
@@ -107,7 +119,7 @@ def main():
     try:
         if args.english_only:
             tasks = [task for task in tasks if task["language"] == "en"]
-        else:
+        elif args.limit is None:
             tasks = prepare_tasks(
                 tasks,
                 args.native_csv,
@@ -118,7 +130,9 @@ def main():
     except (ValueError, RuntimeError) as error:
         print(error, file=sys.stderr)
         return 1
-    tasks = tasks[:args.limit]
+    if args.limit is not None:
+        tasks = tasks[:args.limit]
+        print(f"Running {len(tasks)} checked-in tasks (--limit); skipping task expansion.")
     write_jsonl(output_dir / "tasks.jsonl", tasks)
 
     raw_path = output_dir / "raw.jsonl"
