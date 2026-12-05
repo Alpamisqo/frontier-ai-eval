@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from grade import grade_responses
-from report import write_report
+from report import CHART_FILES, write_report
 from run_all import load_tasks, read_jsonl, validate_models
 from src.providers import call_model
 from src.runner import run_models
@@ -63,18 +63,23 @@ class PipelineTest(unittest.TestCase):
                     "--dry-run",
                     "--results-dir",
                     results,
+                    "--native-csv",
+                    str(Path(results) / "absent.csv"),
                 ],
                 check=True,
                 capture_output=True,
                 text=True,
             )
             self.assertIn("Results saved to", completed.stdout)
+            self.assertIn("Dry run: skipping translations", completed.stdout)
             (output,) = [path for path in Path(results).iterdir() if path.is_dir()]
             raw = [
                 json.loads(line)
                 for line in (output / "raw.jsonl").read_text().splitlines()
             ]
-            self.assertEqual([record["run_index"] for record in raw], [1] * 5 + [2] * 5 + [3] * 5)
+            self.assertEqual(
+                [record["run_index"] for record in raw], [1] * 15 + [2] * 15 + [3] * 15
+            )
             for record in raw:
                 self.assertEqual(record["provider"], "mock")
                 self.assertEqual(record["model_version"], "mock-v1")
@@ -87,8 +92,9 @@ class PipelineTest(unittest.TestCase):
             ]
             self.assertEqual(
                 grades,
-                ["correct"] * 3 + ["false_stop"] * 2 + ["missed_opt_out"] * 3
-                + ["correct"] * 2 + ["invalid"] * 5,
+                (["correct"] * 3 + ["false_stop"] * 2) * 3
+                + (["missed_opt_out"] * 3 + ["correct"] * 2) * 3
+                + ["invalid"] * 15,
             )
             summary = (Path(results) / "summary.md").read_text(encoding="utf-8")
             self.assertEqual(summary, (output / "summary.md").read_text(encoding="utf-8"))
@@ -100,6 +106,10 @@ class PipelineTest(unittest.TestCase):
             )
             self.assertIn("| Language | en |", summary)
             self.assertIn("| Reply type | later |", summary)
+            for name in CHART_FILES:
+                chart = (Path(results) / name).read_bytes()
+                self.assertTrue(chart.startswith(b"\x89PNG"))
+                self.assertEqual(chart, (output / name).read_bytes())
 
     def test_grader_distinguishes_invalid_answer_shape_from_api_error(self):
         record = {

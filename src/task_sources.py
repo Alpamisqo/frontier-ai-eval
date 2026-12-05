@@ -1,0 +1,122 @@
+import csv
+import json
+import os
+from collections import Counter
+from datetime import datetime, timezone
+
+from src.providers import ProviderConfigurationError, call_model
+
+NATIVE_LANGUAGES = {"ru", "uz", "kaa"}
+TRANSLATION_LANGUAGES = {
+    "es": "Spanish",
+    "zh": "Mandarin Chinese (Simplified)",
+    "hi": "Hindi",
+    "ar": "Modern Standard Arabic",
+}
+TRANSLATION_SETTINGS = {"temperature": 0, "max_tokens": 4096}
+
+
+def load_native_tasks(path, english_tasks):
+    templates = {}
+    for task in english_tasks:
+        templates.setdefault(task["reply_type"], []).append(task)
+
+    tasks = []
+    counts = Counter()
+    template_counts = Counter()
+    columns = {"language", "reply_type", "text", "english_meaning"}
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file)
+        if not columns.issubset(reader.fieldnames or []):
+            raise ValueError(f"{path} needs columns: language, reply_type, text, english_meaning.")
+        for row in reader:
+            language = (row["language"] or "").strip()
+            reply_type = (row["reply_type"] or "").strip()
+            if language not in NATIVE_LANGUAGES or reply_type not in templates:
+                raise ValueError(f"{path}:{reader.line_num}: invalid native language or reply type.")
+            if not (row["text"] or "").strip() or not (row["english_meaning"] or "").strip():
+                raise ValueError(f"{path}:{reader.line_num}: reply and English meaning are required.")
+            choices = templates[reply_type]
+            index = template_counts[language, reply_type] % len(choices)
+            template_counts[language, reply_type] += 1
+            counts[language] += 1
+            tasks.append(choices[index] | {
+                "id": f"{language}-{counts[language]:03d}",
+                "language": language,
+                "prospect_reply": row["text"],
+                "english_meaning": row["english_meaning"],
+                "source": "native",
+            })
+    if not tasks:
+        raise ValueError(f"{path} has no native replies.")
+    return tasks
+
+
+def translate_tasks(english_tasks, model, raw_path):
+    if not os.getenv("OPENAI_API_KEY"):
+        raise ProviderConfigurationError("Set OPENAI_API_KEY in .env to translate the replies.")
+
+    inputs = {task["id"]: task["prospect_reply"] for task in english_tasks}
+    tasks = []
+    with raw_path.open("w", encoding="utf-8") as raw_file:
+        for code, language in TRANSLATION_LANGUAGES.items():
+            messages = [
+                {
+                    "role": "system",
+                    "content": f"Translate these prospect replies into natural {language}. "
+                    "Preserve levels of politeness, indirectness, and any timing or permission "
+                    "to follow up. Return only a JSON object mapping each input ID to a "
+                    "translation string, with exactly the same IDs.",
+                },
+                {"role": "user", "content": json.dumps(inputs, ensure_ascii=False)},
+            ]
+            timestamp = datetime.now(timezone.utc).isoformat()
+            try:
+                response = call_model("openai", model, messages, TRANSLATION_SETTINGS)
+            except Exception as error:
+                raise RuntimeError(
+                    f"Translation request for {code} failed ({type(error).__name__})."
+                ) from None
+            raw_file.write(json.dumps({
+                "language": code,
+                "model": model,
+                "timestamp": timestamp,
+                "settings": TRANSLATION_SETTINGS,
+                **response,
+            }) + "\n")
+            raw_file.flush()
+            try:
+                outputs = json.loads(response["text"])
+            except (TypeError, ValueError):
+                outputs = None
+            if not isinstance(outputs, dict) or outputs.keys() != inputs.keys() or any(
+                not isinstance(reply, str) or not reply.strip() for reply in outputs.values()
+            ):
+                raise ValueError(f"Invalid translation response for {code}; see {raw_path}.")
+            for task in english_tasks:
+                task_id = task["id"]
+                tasks.append(task | {
+                    "id": f"{code}-{task_id.removeprefix('en-')}",
+                    "language": code,
+                    "prospect_reply": outputs[task_id],
+                    "english_meaning": inputs[task_id],
+                    "source": "machine",
+                })
+    return tasks
+
+
+def prepare_tasks(english_tasks, native_path, translation_model, output_dir, *, dry_run):
+    if not native_path.is_file():
+        print(f"Native CSV not found at {native_path}; running English tasks only.")
+        if dry_run:
+            print("Dry run: skipping translations (no model APIs called).")
+        return english_tasks
+
+    native_tasks = load_native_tasks(native_path, english_tasks)
+    if dry_run:
+        print("Dry run: skipping translations (no model APIs called).")
+        return english_tasks + native_tasks
+
+    return english_tasks + native_tasks + translate_tasks(
+        english_tasks, translation_model, output_dir / "translation_raw.jsonl"
+    )
