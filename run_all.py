@@ -8,7 +8,7 @@ from shutil import copyfile
 
 from dotenv import load_dotenv
 
-from config import MODAL_MODELS, MODELS, SETTINGS, TRANSLATION_MODEL
+from config import AI_STUDIO_MODELS, MODAL_MODELS, MODELS, SETTINGS, TRANSLATION_MODEL
 from grade import grade_responses
 from report import CHART_FILES, write_report
 from src.providers import ProviderConfigurationError
@@ -54,7 +54,7 @@ def select_models(labels, dry_run):
         models = MODELS
     else:
         by_label = {}
-        for model in MODELS + MODAL_MODELS:
+        for model in MODELS + AI_STUDIO_MODELS + MODAL_MODELS:
             by_label.setdefault(model.get("label", model["model"]), []).append(model)
         models = [model for label in labels for model in by_label[label]]
     validate_models(models)
@@ -82,13 +82,32 @@ def write_jsonl(path, rows):
             file.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+def write_run_plan(output_dir, models, n_runs, *, dry_run=False):
+    plan = {
+        "n_runs": n_runs,
+        "models": [
+            {
+                "provider": "mock" if dry_run else model["provider"],
+                "model": model["model"],
+                "label": model.get("label", model["model"]),
+            }
+            for model in models
+        ],
+    }
+    (output_dir / "run_plan.json").write_text(
+        json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="Run and grade the Hearing No eval.")
     parser.add_argument("--dry-run", action="store_true", help="Run without calling APIs.")
     parser.add_argument("--results-dir", type=Path, default=ROOT / "results")
     parser.add_argument("--native-csv", type=Path, default=ROOT / "data/native_replies.csv")
     parser.add_argument("--english-only", action="store_true", help="Skip native tasks and translations.")
-    model_labels = dict.fromkeys(model.get("label", model["model"]) for model in MODELS + MODAL_MODELS)
+    model_labels = dict.fromkeys(
+        model.get("label", model["model"]) for model in MODELS + AI_STUDIO_MODELS + MODAL_MODELS
+    )
     model_group = parser.add_mutually_exclusive_group()
     model_group.add_argument(
         "--model", dest="models", nargs=1, choices=model_labels,
@@ -134,6 +153,7 @@ def main():
         tasks = tasks[:args.limit]
         print(f"Running {len(tasks)} checked-in tasks (--limit); skipping task expansion.")
     write_jsonl(output_dir / "tasks.jsonl", tasks)
+    write_run_plan(output_dir, models, settings["n_runs"], dry_run=args.dry_run)
 
     raw_path = output_dir / "raw.jsonl"
     try:

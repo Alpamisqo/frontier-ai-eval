@@ -1,0 +1,25 @@
+{
+  "n_runs": 3,
+  "models": [
+    {
+      "provider": "openai",
+      "model": "Qwen/Qwen2.5-7B-Instruct",
+      "label": "qwen"
+    },
+    {
+      "provider": "openai",
+      "model": "unsloth/Llama-3.1-8B-Instruct",
+      "label": "llama"
+    },
+    {
+      "provider": "openai",
+      "model": "unsloth/gemma-3-4b-it",
+      "label": "gemma"
+    },
+    {
+      "provider": "openai",
+      "model": "mistralai/Mistral-7B-Instruct-v0.3",
+      "label": "mistral"
+    }
+  ]
+}
