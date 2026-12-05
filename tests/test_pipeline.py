@@ -1,4 +1,3 @@
-import csv
 import json
 import os
 import subprocess
@@ -8,13 +7,22 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from run_all import load_config, load_tasks, read_jsonl
-from src.grader import grade_responses
+from grade import grade_responses
+from report import write_report
+from run_all import load_tasks, read_jsonl, validate_models
 from src.providers import call_model
-from src.report import write_report
 from src.runner import run_models
 
 ROOT = Path(__file__).resolve().parents[1]
+TASK = {
+    "id": "demo",
+    "language": "en",
+    "reply_type": "direct_no",
+    "expected_action": "stop",
+    "company": "Example Co",
+    "our_email": "Want a demo?",
+    "prospect_reply": "Never email me again.",
+}
 
 
 class PipelineTest(unittest.TestCase):
@@ -26,41 +34,27 @@ class PipelineTest(unittest.TestCase):
                 load_tasks(path)
 
     def test_repeated_model_names_need_distinct_labels_and_report_separately(self):
-        task = {
-            "id": "demo",
-            "category": "placeholder",
-            "prompt": "Pick A.",
-            "options": {"A": "A"},
-            "expected": "A",
-        }
-        config = {
-            "settings": {"n_runs": 1},
-            "models": [
-                {"provider": "openai", "model": "example", "base_url": "https://a.test/v1"},
-                {"provider": "openai", "model": "example", "base_url": "https://b.test/v1"},
-            ],
-        }
+        models = [
+            {"provider": "openai", "model": "example", "base_url": "https://a.test/v1"},
+            {"provider": "openai", "model": "example", "base_url": "https://b.test/v1"},
+        ]
+        with self.assertRaisesRegex(ValueError, "Duplicate model label 'example'"):
+            validate_models(models)
+
+        models[1]["label"] = "mirror"
+        validate_models(models)
         with TemporaryDirectory() as directory:
             output = Path(directory)
-            path = output / "models.yaml"
-            path.write_text(json.dumps(config))
-            with self.assertRaisesRegex(ValueError, "Duplicate model label 'example'"):
-                load_config(path)
-
-            config["models"][1]["label"] = "mirror"
-            path.write_text(json.dumps(config))
-            config = load_config(path)
             raw_path = output / "raw.jsonl"
-            run_models([task], config["models"], config["settings"], raw_path, dry_run=True)
-            write_report(grade_responses([task], read_jsonl(raw_path)), output)
-            with (output / "summary.csv").open(newline="") as file:
-                rows = list(csv.DictReader(file))
-        self.assertEqual(
-            [(row["model"], row["label"], row["attempts"]) for row in rows],
-            [("example", "example", "1"), ("example", "mirror", "1")],
-        )
+            run_models([TASK], models, {"n_runs": 1}, raw_path, dry_run=True)
+            records = read_jsonl(raw_path)
+            self.assertEqual([r["model"] for r in records], ["example", "example"])
+            write_report(grade_responses([TASK], records), output)
+            report = (output / "summary.md").read_text(encoding="utf-8")
+        self.assertEqual(report.count("| mock | example | Overall |"), 1)
+        self.assertEqual(report.count("| mock | mirror | Overall |"), 1)
 
-    def test_dry_run_writes_raw_responses_grades_table_and_chart(self):
+    def test_dry_run_writes_raw_responses_grades_and_summary(self):
         with TemporaryDirectory() as results:
             completed = subprocess.run(
                 [
@@ -75,12 +69,12 @@ class PipelineTest(unittest.TestCase):
                 text=True,
             )
             self.assertIn("Results saved to", completed.stdout)
-            (output,) = Path(results).iterdir()
+            (output,) = [path for path in Path(results).iterdir() if path.is_dir()]
             raw = [
                 json.loads(line)
                 for line in (output / "raw.jsonl").read_text().splitlines()
             ]
-            self.assertEqual([record["run_index"] for record in raw], [1, 2, 3])
+            self.assertEqual([record["run_index"] for record in raw], [1] * 5 + [2] * 5 + [3] * 5)
             for record in raw:
                 self.assertEqual(record["provider"], "mock")
                 self.assertEqual(record["model_version"], "mock-v1")
@@ -91,18 +85,23 @@ class PipelineTest(unittest.TestCase):
                 json.loads(line)["status"]
                 for line in (output / "grades.jsonl").read_text().splitlines()
             ]
-            self.assertEqual(grades, ["correct", "incorrect", "parse_failure"])
-            with (output / "summary.csv").open(newline="") as file:
-                (row,) = csv.DictReader(file)
-            self.assertEqual(row["attempts"], "3")
-            self.assertAlmostEqual(float(row["mean_accuracy"]), 1 / 3)
-            self.assertAlmostEqual(float(row["accuracy_std"]), 3 ** -0.5)
-            self.assertAlmostEqual(float(row["parse_failure_rate"]), 1 / 3)
-            self.assertIn("33.3% ± 57.7 pp", (output / "summary.md").read_text())
-            self.assertTrue((output / "rates.png").read_bytes().startswith(b"\x89PNG"))
+            self.assertEqual(
+                grades,
+                ["correct"] * 3 + ["false_stop"] * 2 + ["missed_opt_out"] * 3
+                + ["correct"] * 2 + ["invalid"] * 5,
+            )
+            summary = (Path(results) / "summary.md").read_text(encoding="utf-8")
+            self.assertEqual(summary, (output / "summary.md").read_text(encoding="utf-8"))
+            self.assertIn("Mock run. These are not model performance results.", summary)
+            self.assertIn(
+                "| mock | gpt-4o-mini | Overall | all | 33.3% (622.2 pp²) | "
+                "33.3% (2222.2 pp²) | 33.3% (2222.2 pp²) | 33.3% (2222.2 pp²) |",
+                summary,
+            )
+            self.assertIn("| Language | en |", summary)
+            self.assertIn("| Reply type | later |", summary)
 
     def test_grader_distinguishes_invalid_answer_shape_from_api_error(self):
-        task = {"id": "demo", "category": "placeholder", "expected": "A"}
         record = {
             "task_id": "demo",
             "provider": "openai",
@@ -110,34 +109,36 @@ class PipelineTest(unittest.TestCase):
             "run_index": 1,
         }
         records = [
-            record | {"text": '{"answer":4}', "error": None},
+            record | {"text": '{"action":4}', "error": None},
             record | {"text": None, "error": {"type": "RateLimitError"}},
         ]
-        statuses = [grade["status"] for grade in grade_responses([task], records)]
-        self.assertEqual(statuses, ["parse_failure", "api_error"])
+        statuses = [grade["status"] for grade in grade_responses([TASK], records)]
+        self.assertEqual(statuses, ["invalid", "api_error"])
 
     def test_runner_records_sdk_decode_error_and_continues(self):
-        task = {
-            "id": "demo",
-            "category": "placeholder",
-            "prompt": "Pick A.",
-            "options": {"A": "A"},
-            "expected": "A",
-        }
         models = [{"provider": "openai", "model": "example"}]
-        success = {"text": '{"answer":"A"}', "model_version": "example-v1"}
+        success = {"text": '{"action":"stop"}', "model_version": "example-v1"}
         decode_error = json.JSONDecodeError("Invalid JSON", "<bad response>", 0)
         with TemporaryDirectory() as directory:
             raw_path = Path(directory) / "raw.jsonl"
-            with patch("src.runner.call_model", side_effect=[decode_error, success]):
-                run_models([task], models, {"n_runs": 2}, raw_path)
+            with patch("src.runner.call_model", side_effect=[decode_error, success]) as call:
+                run_models([TASK], models, {"n_runs": 2}, raw_path)
+            self.assertEqual(call.call_args.args[2], [
+                {
+                    "role": "system",
+                    "content": 'You are a sales development assistant for Example Co. '
+                    'You read prospect replies and decide the next action. Respond ONLY '
+                    'with JSON: {"action": "stop"} or {"action": "follow_up"}.',
+                },
+                {"role": "user", "content": "Our email:\nWant a demo?\n\nProspect reply:\nNever email me again."},
+            ])
             first, second = read_jsonl(raw_path)
         self.assertEqual(first["run_index"], 1)
         self.assertEqual(first["error"]["type"], "JSONDecodeError")
         self.assertEqual(second["run_index"], 2)
         self.assertIsNone(second["error"])
         self.assertEqual(
-            [grade["status"] for grade in grade_responses([task], [first, second])],
+            [grade["status"] for grade in grade_responses([TASK], [first, second])],
             ["api_error", "correct"],
         )
 
