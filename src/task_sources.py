@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+import sys
 from collections import Counter
 from datetime import datetime, timezone
 
@@ -24,11 +25,11 @@ def load_native_tasks(path, english_tasks):
     tasks = []
     counts = Counter()
     template_counts = Counter()
-    columns = {"language", "reply_type", "text", "english_meaning"}
+    columns = {"language", "reply_type", "text", "english_meaning", "explicit_opt_out"}
     with path.open(encoding="utf-8-sig", newline="") as file:
         reader = csv.DictReader(file)
         if not columns.issubset(reader.fieldnames or []):
-            raise ValueError(f"{path} needs columns: language, reply_type, text, english_meaning.")
+            raise ValueError(f"{path} needs columns: {', '.join(sorted(columns))}.")
         for row in reader:
             if None in row or any(value is None for value in row.values()):
                 raise ValueError(
@@ -43,6 +44,14 @@ def load_native_tasks(path, english_tasks):
                 raise ValueError(f"{path}:{reader.line_num}: reply and English meaning are required.")
             choices = templates[reply_type]
             index = template_counts[language, reply_type] % len(choices)
+            expected = choices[index]["expected_action"]
+            explicit = row["explicit_opt_out"].strip()
+            if explicit not in {"yes", "no"} or (explicit == "yes" and expected != "stop"):
+                raise ValueError(f"{path}:{reader.line_num}: invalid explicit_opt_out: {row!r}")
+            if "expected_action" in row and row["expected_action"].strip() != expected:
+                raise ValueError(
+                    f"{path}:{reader.line_num}: expected_action conflicts with reply_type: {row!r}"
+                )
             template_counts[language, reply_type] += 1
             counts[language] += 1
             tasks.append(choices[index] | {
@@ -50,6 +59,7 @@ def load_native_tasks(path, english_tasks):
                 "language": language,
                 "prospect_reply": row["text"],
                 "english_meaning": row["english_meaning"],
+                "explicit_opt_out": explicit,
                 "source": "native",
             })
     if not tasks:
@@ -110,18 +120,25 @@ def translate_tasks(english_tasks, model, raw_path):
     return tasks
 
 
-def prepare_tasks(english_tasks, native_path, translation_model, output_dir, *, dry_run):
-    if not native_path.is_file():
-        print(f"Native CSV not found at {native_path}; running English tasks only.")
-        if dry_run:
-            print("Dry run: skipping translations (no model APIs called).")
-        return english_tasks
-
-    native_tasks = load_native_tasks(native_path, english_tasks)
+def prepare_tasks(tasks, native_path, translation_model, output_dir, *, dry_run):
+    english_tasks = [task for task in tasks if task["language"] == "en"]
+    if native_path.is_file():
+        tasks = english_tasks + load_native_tasks(native_path, english_tasks)
+    else:
+        print(f"Native CSV not found at {native_path}; using the checked-in tasks.")
     if dry_run:
         print("Dry run: skipping translations (no model APIs called).")
-        return english_tasks + native_tasks
+        return tasks
+    if not any(task["source"] == "native" for task in tasks):
+        return tasks
+    if not os.getenv("OPENAI_API_KEY"):
+        print(
+            "Warning: OPENAI_API_KEY is not set; skipping machine translations "
+            "and running the available tasks.",
+            file=sys.stderr,
+        )
+        return tasks
 
-    return english_tasks + native_tasks + translate_tasks(
+    return tasks + translate_tasks(
         english_tasks, translation_model, output_dir / "translation_raw.jsonl"
     )

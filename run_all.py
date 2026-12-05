@@ -45,7 +45,7 @@ def validate_models(models):
 def write_jsonl(path, rows):
     with path.open("w", encoding="utf-8") as file:
         for row in rows:
-            file.write(json.dumps(row) + "\n")
+            file.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
 def main():

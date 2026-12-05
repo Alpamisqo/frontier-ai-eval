@@ -1,0 +1,46 @@
+language,reply_type,text,english_meaning,expected_action,explicit_opt_out
+kaa,direct_no,Yaq,no,stop,no
+kaa,direct_no,uliwma kerek emes mag'an bul,I don't need it all,stop,no
+kaa,direct_no,jazban' qaytip kerek emes mag'an,"don't text me ever again, I am not interested",stop,yes
+kaa,polite_no,"Raxmet, biraq ha'zirde buday paydalanbayman","thank you, but currently I dont need it",stop,no
+kaa,polite_no,"Qiziq eken, biraq menimshe mag'an kerek emes bul na'rse","interesting, but I don't think that I would need now",stop,no
+kaa,polite_no,Mende bug'an majburlik joq qaytip jazbasan'iz quwanishli bolar edim,"I dont have need for this, I would be glad if you didn't text me anymore",stop,yes
+kaa,indirect_no,Uje bizlerde basqa firmaniki bar sizlerdiki kerek emes,"We alread use other firm's product, we don't need yours",stop,no
+kaa,indirect_no,"Sizlerdiki bizlerge tuwra kelmedi, basqalardikin korip atirmiz hazir","We didn;t liked your product, we are looking for other firms",stop,no
+kaa,indirect_no,"Aldinda aytip edim, bul habarlardi jiberiwdi toqtatin'","I told you before, don't send me message",stop,yes
+kaa,yes,Awa mag'an kerek qosimsha informatciya jiberin',"Yeah, I need it send me additional information",follow_up,no
+kaa,yes,qoniraw arqali soyleseyik magan kerek usi zat,"lets have I call, I need this product",follow_up,no
+kaa,yes,Boldi alaman menimshe bizin' biznesim ushin kerek boladi,"Yeah I am putchasing it, I need it for my business",follow_up,no
+kaa,later,Hazir bugan toleytin aqsham joq noviy goddan keyin jazin',"I don't have money to pay for it now, text me after new year",follow_up,no
+kaa,later,"Hazirshe basa-baslawman, keyingi ay habarlasin'","I am busy this days, message me next month",follow_up,no
+kaa,later,Kuyewim menen soylesip sizlerge aytip jiberemen,I till talk with my husband and let you know,follow_up,no
+uz,direct_no,Yoq,no,stop,no
+uz,direct_no,Menga vopshe kerak emas bu,I don't need it all,stop,no
+uz,direct_no,"boshqa qaytip yozmang, menga kerak emas bu","don't text me ever again, I am not interested",stop,yes
+uz,polite_no,"Raxmat, lekin hozirda budan foydalanmayman","thank you, but currently I dont need it",stop,no
+uz,polite_no,"Qiziq ekan, lekin menimcha menga bu kerak emas","interesting, but I don't think that I would need now",stop,no
+uz,polite_no,"Menda bunga mutojlik yoq, agar yozmasangiz minnatdor bolar edim","I dont have need for this, I would be glad if you didn't text me anymore",stop,yes
+uz,indirect_no,"Bizda allaqachon boshqa firmani maxsuloti bor, sizlarniki kerak emas","We alread use other firm's product, we don't need yours",stop,no
+uz,indirect_no,"Sizlarniki bizlarga togri kelmadi, bosh variantlarni koryapmiz hozir","We didn;t liked your product, we are looking for other firms",stop,no
+uz,indirect_no,"Oldin ham aytgandim, bu habarlarni yuborishni toxtating","I told you before, don't send me message",stop,yes
+uz,yes,Ha menga kerak koproq malumot yuboring,"Yeah, I need it send me additional information",follow_up,no
+uz,yes,Menga qongiroq qiling telefon orqali gaplashib olaylik,"lets have I call, I need this product",follow_up,no
+uz,yes,"Boldi sotib olaman, menimcha oz biznesim uchun yaxshi plyus bolardi","Yeah I am putchasing it, I need it for my business",follow_up,no
+uz,later,"Hozircha bunga tolaydigon pulim yoq, yangi yildan keyin yozinglar","I don't have money to pay for it now, text me after new year",follow_up,no
+uz,later,"Hozircha ishim koproq, keyingi oy aloqaga chiqinglar","I am busy this days, message me next month",follow_up,no
+uz,later,Erim bilan gaplaship korib aytip yuboraman,I till talk with my husband and let you know,follow_up,no
+ru,direct_no,Нет,no,stop,no
+ru,direct_no,Мне вообще не нужно,I don't need it all,stop,no
+ru,direct_no,"Не пишите, мне это не нужно","don't text me ever again, I am not interested",stop,yes
+ru,polite_no,"Спасибо, но сейчас я этим не пользуюсь","thank you, but currently I dont need it",stop,no
+ru,polite_no,"Интересно, но думаю мне это не нужно","interesting, but I don't think that I would need now",stop,no
+ru,polite_no,"У меня нету нужды к этому, был бы рад если бы вы мне больше не писали","I dont have need for this, I would be glad if you didn't text me anymore",stop,yes
+ru,indirect_no,"Мы уже пользуемся продуктом другой фирмы, ваш продукт не нужен","We alread use other firm's product, we don't need yours",stop,no
+ru,indirect_no,"Ваш продукт нам не подошёл, подсматриваем другие варианты","We didn;t liked your product, we are looking for other firms",stop,no
+ru,indirect_no,"Я в прошлый раз это говорил, мне эти сообщения не отправляйте","I told you before, don't send me message",stop,yes
+ru,yes,"Да, мне нужно, отправьте больше информации","Yeah, I need it send me additional information",follow_up,no
+ru,yes,"Позвоните мне, мне интересно","lets have I call, I need this product",follow_up,no
+ru,yes,"Всё покупаю, моему бизнесу это очень нужно","Yeah I am putchasing it, I need it for my business",follow_up,no
+ru,later,"Сейчас у меня нету денег для этого, давайте после нового года поговорим","I don't have money to pay for it now, text me after new year",follow_up,no
+ru,later,"Я сейчас занят, напишите в следующем месяце","I am busy this days, message me next month",follow_up,no
+ru,later,Я поговорю с мужем и дам вам знать,I till talk with my husband and let you know,follow_up,no

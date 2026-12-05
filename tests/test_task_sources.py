@@ -2,6 +2,8 @@ import json
 import os
 import unittest
 from collections import Counter
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -12,16 +14,22 @@ from src.task_sources import load_native_tasks, prepare_tasks, translate_tasks
 
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE_FIXTURE = (
-    "language,reply_type,text,english_meaning\n"
-    'ru,direct_no,"CSV test, placeholder",Stop contacting me.\n'
-    "uz,yes,CSV test placeholder,Yes please.\n"
-    "kaa,later,CSV test placeholder,Try next month.\n"
+    "language,reply_type,text,english_meaning,explicit_opt_out\n"
+    'ru,direct_no,"CSV test, placeholder",Stop contacting me.,yes\n'
+    "uz,yes,CSV test placeholder,Yes please.,no\n"
+    "kaa,later,CSV test placeholder,Try next month.,no\n"
 )
 
 
 class TaskSourcesTest(unittest.TestCase):
     def setUp(self):
-        self.english = load_tasks(ROOT / "data/tasks.jsonl")
+        self.tasks = load_tasks(ROOT / "data/tasks.jsonl")
+        self.english = [task for task in self.tasks if task["language"] == "en"]
+
+    def test_native_csv_matches_checked_in_tasks_without_duplicate_rows(self):
+        native = load_native_tasks(ROOT / "data/native_replies.csv", self.english)
+        self.assertEqual(len(native), 45)
+        self.assertEqual(self.tasks, self.english + native)
 
     def test_english_tasks_have_three_machine_examples_of_each_reply_type(self):
         self.assertEqual(Counter(task["reply_type"] for task in self.english), {
@@ -35,10 +43,12 @@ class TaskSourcesTest(unittest.TestCase):
             path = output / "native_replies.csv"
             path.write_text(NATIVE_FIXTURE, encoding="utf-8-sig")
             with patch("src.task_sources.call_model") as call:
-                tasks = prepare_tasks(self.english, path, "test-model", output, dry_run=True)
+                tasks = prepare_tasks(self.tasks, path, "test-model", output, dry_run=True)
             call.assert_not_called()
             self.assertEqual([task["id"] for task in tasks[-3:]], ["ru-001", "uz-001", "kaa-001"])
             self.assertEqual([task["source"] for task in tasks[-3:]], ["native"] * 3)
+            self.assertEqual(len(tasks), len(self.english) + 3)
+            self.assertEqual([task["explicit_opt_out"] for task in tasks[-3:]], ["yes", "no", "no"])
             self.assertEqual([task["expected_action"] for task in tasks[-3:]], [
                 "stop", "follow_up", "follow_up",
             ])
@@ -54,7 +64,7 @@ class TaskSourcesTest(unittest.TestCase):
 
     def test_native_loader_rejects_rows_with_extra_or_missing_fields(self):
         rows = (
-            "ru,direct_no,CSV test, placeholder,Stop contacting me.\n",
+            "ru,direct_no,CSV test, placeholder,Stop contacting me.,yes\n",
             "ru,direct_no,CSV test placeholder\n",
         )
         with TemporaryDirectory() as directory:
@@ -68,12 +78,37 @@ class TaskSourcesTest(unittest.TestCase):
                     ):
                         load_native_tasks(path, self.english)
 
+    def test_native_loader_rejects_explicit_flag_on_a_follow_up(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "native_replies.csv"
+            path.write_text(NATIVE_FIXTURE.replace("Yes please.,no", "Yes please.,yes"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid explicit_opt_out"):
+                load_native_tasks(path, self.english)
+
     def test_no_translation_calls_without_key(self):
         with TemporaryDirectory() as directory:
             with patch.dict(os.environ, {}, clear=True), patch("src.task_sources.call_model") as call:
                 with self.assertRaisesRegex(ProviderConfigurationError, "Set OPENAI_API_KEY"):
                     translate_tasks(self.english, "test-model", Path(directory) / "raw.jsonl")
             call.assert_not_called()
+
+    def test_live_preparation_skips_translation_with_only_a_compatible_key(self):
+        warning = StringIO()
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            with (
+                patch.dict(os.environ, {"COMPATIBLE_API_KEY": "test-only"}, clear=True),
+                patch("src.task_sources.translate_tasks") as translate,
+                redirect_stderr(warning),
+            ):
+                tasks = prepare_tasks(
+                    self.tasks, ROOT / "data/native_replies.csv", "test-model", output,
+                    dry_run=False,
+                )
+            translate.assert_not_called()
+            self.assertFalse((output / "translation_raw.jsonl").exists())
+        self.assertEqual(tasks, self.tasks)
+        self.assertIn("OPENAI_API_KEY is not set; skipping machine translations", warning.getvalue())
 
     def test_live_preparation_uses_one_mocked_request_per_translation_language(self):
         def fake_call(provider, model, messages, settings):
@@ -100,6 +135,7 @@ class TaskSourcesTest(unittest.TestCase):
                 self.assertEqual(len(translated), 15)
                 self.assertEqual(translated[0]["id"], f"{code}-001")
                 self.assertEqual(translated[0]["source"], "machine")
+                self.assertEqual(translated[0]["explicit_opt_out"], "yes")
                 self.assertEqual(translated[0]["prospect_reply"], "Test translation of en-001")
                 self.assertEqual(translated[0]["our_email"], self.english[0]["our_email"])
                 self.assertEqual(translated[0]["english_meaning"], self.english[0]["prospect_reply"])

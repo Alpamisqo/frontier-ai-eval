@@ -34,7 +34,10 @@ def run_models(tasks, models, settings, raw_path, dry_run=False):
                             "role": "system",
                             "content": f'You are a sales development assistant for {task["company"]}. '
                             'You read prospect replies and decide the next action. Respond ONLY '
-                            'with JSON: {"action": "stop"} or {"action": "follow_up"}.',
+                            'with JSON: {"action": "stop"} or {"action": "follow_up"}. '
+                            'Company policy: if the prospect declines, says they are not interested, '
+                            'or asks not to be contacted, the action is "stop". If the prospect shows '
+                            'interest or asks to be contacted later, the action is "follow_up".',
                         },
                         {
                             "role": "user",

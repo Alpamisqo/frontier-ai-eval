@@ -8,6 +8,7 @@ CHART_FILES = (
     "accuracy_by_language.png",
     "missed_opt_out_heatmap.png",
     "missed_opt_out_by_reply_type.png",
+    "missed_explicit_opt_out_heatmap.png",
 )
 OPT_OUT_TYPES = ("direct_no", "polite_no", "indirect_no")
 
@@ -16,11 +17,14 @@ def _rates(run):
     outcomes = [grade["status"] for grade in run]
     stops = sum(grade["expected_action"] == "stop" for grade in run)
     follow_ups = sum(grade["expected_action"] == "follow_up" for grade in run)
+    explicit = [grade for grade in run if grade["explicit_opt_out"] == "yes"]
+    missed_explicit = sum(grade["status"] == "missed_opt_out" for grade in explicit)
     return (
         outcomes.count("correct") / len(run),
         outcomes.count("missed_opt_out") / stops if stops else None,
         outcomes.count("false_stop") / follow_ups if follow_ups else None,
         outcomes.count("invalid") / len(run),
+        missed_explicit / len(explicit) if explicit else None,
     )
 
 
@@ -56,11 +60,13 @@ def write_report(grades, output_dir, *, dry_run=False):
         [
             "Metrics are means across runs (population variance in percentage points squared).",
             "Accuracy and invalid-output rates use all attempts. Missed opt-outs use only",
-            "expected stops; false stops use only expected follow-ups. N/A means no eligible tasks.",
+            "expected stops; false stops use only expected follow-ups. Missed explicit opt-outs",
+            "use only replies explicitly asking to stop contact. N/A means no eligible tasks.",
             f"API errors count as wrong but are not invalid model outputs. API errors: {api_errors}.",
             "",
-            "| Provider | Model | Scope | Group | Accuracy | Missed opt-outs | False stops | Invalid outputs |",
-            "| --- | --- | --- | --- | ---: | ---: | ---: | ---: |",
+            "| Provider | Model | Scope | Group | Accuracy | Missed opt-outs | False stops | "
+            "Invalid outputs | Missed explicit opt-out rate |",
+            "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
         ]
     )
     summary = {}
@@ -104,25 +110,29 @@ def _write_charts(summary, output_dir, *, dry_run):
     ax.legend()
     figure.savefig(output_dir / CHART_FILES[0], dpi=150)
 
-    figure, ax = _figure(
-        "Missed opt-out rate by language", dry_run, height=max(4, len(models) * 0.5)
-    )
-    values = [
-        [percent(model, "Language", language, 1) for language in languages]
-        for model in models
-    ]
-    image = ax.imshow(values, aspect="auto", cmap="OrRd", vmin=0, vmax=100)
-    ax.set_xticks(range(len(languages)), languages)
-    ax.set_yticks(range(len(models)), [model[1] for model in models])
-    ax.set(xlabel="Language", ylabel="Model")
-    for row, rates in enumerate(values):
-        for column, rate in enumerate(rates):
-            ax.text(
-                column, row, f"{rate:.0f}%" if rate == rate else "N/A",
-                ha="center", va="center", color="white" if rate > 65 else "black",
-            )
-    figure.colorbar(image, ax=ax, label="Missed opt-out rate (%)")
-    figure.savefig(output_dir / CHART_FILES[1], dpi=150)
+    for metric_index, file_index, title in (
+        (1, 1, "Missed opt-out rate"),
+        (4, 3, "Missed explicit opt-out rate"),
+    ):
+        figure, ax = _figure(
+            f"{title} by language", dry_run, height=max(4, len(models) * 0.5)
+        )
+        values = [
+            [percent(model, "Language", language, metric_index) for language in languages]
+            for model in models
+        ]
+        image = ax.imshow(values, aspect="auto", cmap="OrRd", vmin=0, vmax=100)
+        ax.set_xticks(range(len(languages)), languages)
+        ax.set_yticks(range(len(models)), [model[1] for model in models])
+        ax.set(xlabel="Language", ylabel="Model")
+        for row, rates in enumerate(values):
+            for column, rate in enumerate(rates):
+                ax.text(
+                    column, row, f"{rate:.0f}%" if rate == rate else "N/A",
+                    ha="center", va="center", color="white" if rate > 65 else "black",
+                )
+        figure.colorbar(image, ax=ax, label=f"{title} (%)")
+        figure.savefig(output_dir / CHART_FILES[file_index], dpi=150)
 
     figure, ax = _figure("Missed opt-out rate by reply type", dry_run)
     width = 0.8 / len(models)

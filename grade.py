@@ -40,6 +40,7 @@ def grade_responses(tasks, records):
             "language": task["language"],
             "reply_type": task["reply_type"],
             "expected_action": expected,
+            "explicit_opt_out": task["explicit_opt_out"],
             "provider": record["provider"],
             "model": record["model"],
             "label": record.get("label", record["model"]),
