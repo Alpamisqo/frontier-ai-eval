@@ -1,0 +1,10 @@
+{
+  "n_runs": 1,
+  "models": [
+    {
+      "provider": "gateway",
+      "model": "google/gemini-2.5-flash",
+      "label": "google/gemini-2.5-flash"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+Published Gateway runs only. Spend sums the response usage.cost field (USD).
+openai/gpt-oss-120b: 810/810 attempts (complete); $0.07736744 from 810 priced responses
+openai/gpt-5-nano: 270/270 attempts (complete); $0.00459075 from 270 priced responses
+google/gemini-2.5-flash: 270/270 attempts (complete); $0.10406760 from 270 priced responses
