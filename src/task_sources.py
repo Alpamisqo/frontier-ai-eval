@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+import sys
 from collections import Counter
 from datetime import datetime, timezone
 
@@ -129,6 +130,13 @@ def prepare_tasks(tasks, native_path, translation_model, output_dir, *, dry_run)
         print("Dry run: skipping translations (no model APIs called).")
         return tasks
     if not any(task["source"] == "native" for task in tasks):
+        return tasks
+    if not os.getenv("OPENAI_API_KEY"):
+        print(
+            "Warning: OPENAI_API_KEY is not set; skipping machine translations "
+            "and running the available tasks.",
+            file=sys.stderr,
+        )
         return tasks
 
     return tasks + translate_tasks(

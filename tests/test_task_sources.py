@@ -2,6 +2,8 @@ import json
 import os
 import unittest
 from collections import Counter
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -89,6 +91,24 @@ class TaskSourcesTest(unittest.TestCase):
                 with self.assertRaisesRegex(ProviderConfigurationError, "Set OPENAI_API_KEY"):
                     translate_tasks(self.english, "test-model", Path(directory) / "raw.jsonl")
             call.assert_not_called()
+
+    def test_live_preparation_skips_translation_with_only_a_compatible_key(self):
+        warning = StringIO()
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            with (
+                patch.dict(os.environ, {"COMPATIBLE_API_KEY": "test-only"}, clear=True),
+                patch("src.task_sources.translate_tasks") as translate,
+                redirect_stderr(warning),
+            ):
+                tasks = prepare_tasks(
+                    self.tasks, ROOT / "data/native_replies.csv", "test-model", output,
+                    dry_run=False,
+                )
+            translate.assert_not_called()
+            self.assertFalse((output / "translation_raw.jsonl").exists())
+        self.assertEqual(tasks, self.tasks)
+        self.assertIn("OPENAI_API_KEY is not set; skipping machine translations", warning.getvalue())
 
     def test_live_preparation_uses_one_mocked_request_per_translation_language(self):
         def fake_call(provider, model, messages, settings):
