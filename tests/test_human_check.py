@@ -1,4 +1,6 @@
 import csv
+import subprocess
+import sys
 import unittest
 from itertools import product
 from pathlib import Path
@@ -88,3 +90,19 @@ class HumanCheckTest(unittest.TestCase):
             summary.write_text("# Results\n\nRun ID: run-a\n", encoding="utf-8")
             update_summary(summary, csv_path, result)
             self.assertTrue(summary.read_text(encoding="utf-8").endswith(f"\n\n{result}\n"))
+
+    def test_export_rejects_legacy_summary_before_writing_sample(self):
+        script = Path(__file__).resolve().parents[1] / "human_check.py"
+        with TemporaryDirectory() as directory:
+            run = Path(directory)
+            (run / "summary.md").write_text("# Hearing No — results\n", encoding="utf-8")
+            csv_path = run / "human_check.csv"
+            completed = subprocess.run(
+                [sys.executable, str(script), "export", str(run), "--output", str(csv_path)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("Summary has no Run ID:", completed.stderr)
+            self.assertFalse(csv_path.exists())
+            self.assertFalse(csv_path.with_suffix(".csv.run-id").exists())

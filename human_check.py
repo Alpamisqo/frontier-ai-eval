@@ -99,15 +99,22 @@ def agreement(path):
     return matches, len(rows)
 
 
+def _read_summary(summary_path, run_id):
+    lines = summary_path.read_text(encoding="utf-8").splitlines()
+    summary_run_ids = [line.removeprefix(RUN_ID_PREFIX) for line in lines if line.startswith(RUN_ID_PREFIX)]
+    if not summary_run_ids:
+        raise ValueError(f"Summary has no Run ID: {summary_path}. Regenerate it from this run's grades.")
+    if not run_id or summary_run_ids != [run_id]:
+        raise ValueError(f"Summary run ID does not match sampled run {run_id!r}: {summary_path}")
+    return lines
+
+
 def update_summary(summary_path, csv_path, result):
     run_id_path = _run_id_path(csv_path)
     if not run_id_path.is_file():
         raise ValueError(f"Missing run ID file: {run_id_path}. Use the file created by export.")
     run_id = run_id_path.read_text(encoding="utf-8").strip()
-    lines = summary_path.read_text(encoding="utf-8").splitlines()
-    summary_run_ids = [line.removeprefix(RUN_ID_PREFIX) for line in lines if line.startswith(RUN_ID_PREFIX)]
-    if not run_id or summary_run_ids != [run_id]:
-        raise ValueError(f"Summary run ID does not match sampled run {run_id!r}: {summary_path}")
+    lines = _read_summary(summary_path, run_id)
     lines = [line for line in lines if not line.startswith(AGREEMENT_PREFIX)]
     summary_path.write_text("\n".join(lines).rstrip() + f"\n\n{result}\n", encoding="utf-8")
 
@@ -125,12 +132,15 @@ def main():
     args = parser.parse_args()
     try:
         if args.action == "export":
+            run_id = args.run_dir.resolve().name
+            _read_summary(args.run_dir / "summary.md", run_id)
+
             def read(name):
                 with (args.run_dir / name).open(encoding="utf-8") as file:
                     return [json.loads(line) for line in file if line.strip()]
 
             rows = sample_rows(read("tasks.jsonl"), read("raw.jsonl"), read("grades.jsonl"), seed=args.seed)
-            write_sample(args.output, rows, run_id=args.run_dir.resolve().name)
+            write_sample(args.output, rows, run_id=run_id)
             print(f"Exported {len(rows)} responses to {args.output}")
         else:
             matches, total = agreement(args.csv)
