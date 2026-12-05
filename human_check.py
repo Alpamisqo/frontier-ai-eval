@@ -59,11 +59,17 @@ def sample_rows(tasks, raw, grades, *, seed=42):
     return sample
 
 
+def _spreadsheet_safe(value):
+    if isinstance(value, str) and value.lstrip(" ").startswith(("=", "+", "-", "@", "\t", "\r", "\n")):
+        return "'" + value
+    return value
+
+
 def write_sample(output_path, rows):
     with output_path.open("x", encoding="utf-8", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=FIELDS)
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows({name: _spreadsheet_safe(value) for name, value in row.items()} for row in rows)
 
 
 def agreement(path):
