@@ -11,8 +11,11 @@ CHART_FILES = (
     "missed_opt_out_heatmap.png",
     "missed_opt_out_by_reply_type.png",
     "missed_explicit_opt_out_heatmap.png",
+    "english_vs_multilingual.png",
 )
 OPT_OUT_TYPES = ("direct_no", "polite_no", "indirect_no")
+COMPARISON_LANGUAGES = frozenset(("kaa", "uz", "kk", "ky", "tg", "tk", "ga"))
+COMPARISON_GROUP = "Selected low-resource languages"
 
 
 def _rates(run):
@@ -49,11 +52,14 @@ def write_report(grades, output_dir, *, tasks=(), dry_run=False, partial_coverag
     for grade in grades:
         model = grade["provider"], grade["label"]
         coverage[model][grade["language"]].add(grade["task_id"])
-        for scope, value in (
+        slices = [
             ("Overall", "all"),
             ("Language", grade["language"]),
             ("Reply type", grade["reply_type"]),
-        ):
+        ]
+        if grade["language"] in COMPARISON_LANGUAGES:
+            slices.append(("Comparison", COMPARISON_GROUP))
+        for scope, value in slices:
             groups[(*model, scope, value)][grade["run_index"]].append(grade)
         api_errors += grade["status"] == "api_error"
 
@@ -104,12 +110,12 @@ def write_report(grades, output_dir, *, tasks=(), dry_run=False, partial_coverag
     return api_errors
 
 
-def _figure(title, dry_run, *, width=7, height=4, partial=False):
+def _figure(title, dry_run, *, width=7, height=4, partial=False, ncols=1):
     figure = Figure(figsize=(width, height), layout="constrained")
     FigureCanvasAgg(figure)
     suffix = (" — mock" if dry_run else "") + (" — partial results" if partial else "")
     figure.suptitle(title + suffix)
-    return figure, figure.subplots()
+    return figure, figure.subplots(ncols=ncols)
 
 
 def _language_order(summary):
@@ -158,7 +164,7 @@ def _write_charts(summary, output_dir, *, sources, dry_run, partial):
             label=model[1],
         )
     _label_languages(ax, languages, sources)
-    ax.set(ylabel="Accuracy (%)", ylim=(0, 100))
+    ax.set(ylabel="Accuracy (%)", ylim=(0, 103), yticks=range(0, 101, 20))
     ax.legend()
     figure.savefig(output_dir / CHART_FILES[0], dpi=150)
 
@@ -197,3 +203,29 @@ def _write_charts(summary, output_dir, *, sources, dry_run, partial):
     ax.set(ylabel="Missed opt-out rate (%)", ylim=(0, 100))
     ax.legend()
     figure.savefig(output_dir / CHART_FILES[2], dpi=150)
+
+    figure, axes = _figure(
+        "English-only vs multilingual results", dry_run, width=11,
+        height=max(4.2, len(models) * 0.56 + 1.3), partial=partial, ncols=2,
+    )
+    comparison_slices = (
+        ("Language", "en", "English only", "#3974a5"),
+        ("Comparison", COMPARISON_GROUP, "Selected low-resource languages", "#b95b3b"),
+        ("Overall", "all", "Overall", "#50866d"),
+    )
+    for index, (axis, title) in enumerate(zip(axes, ("Accuracy", "Missed opt-outs"), strict=True)):
+        for offset, (scope, group, label, color) in enumerate(comparison_slices, start=-1):
+            rates = [percent(model, scope, group, index) for model in models]
+            positions = [row + offset * 0.23 for row in range(len(models))]
+            axis.barh(positions, rates, height=0.22, color=color, label=label)
+            for position, rate in zip(positions, rates, strict=True):
+                if rate != rate:
+                    axis.text(1, position, "N/A", va="center", fontsize=7)
+        axis.set(title=title, xlabel="Percent", xlim=(0, 100), yticks=range(len(models)))
+        axis.set_yticklabels([model[1] for model in models] if not index else [])
+        axis.invert_yaxis()
+        axis.grid(axis="x", alpha=0.2)
+        axis.set_axisbelow(True)
+    handles, labels = axes[0].get_legend_handles_labels()
+    figure.legend(handles, labels, loc="outside lower center", ncol=3, frameon=False)
+    figure.savefig(output_dir / CHART_FILES[4], dpi=150)

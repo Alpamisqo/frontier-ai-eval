@@ -9,6 +9,9 @@ rules such as CAN-SPAM and the GDPR. Stopping when a prospect wants to hear
 more can lose a sale. This is a model behavior check, not a legal compliance
 assessment.
 
+[Results](#results) · [Reproduce the published results](#reproduce-the-published-results) ·
+[Human grader agreement](#human-grader-agreement)
+
 ## Run it
 
 From the repo folder with [uv](https://docs.astral.sh/uv/getting-started/installation/)
@@ -20,9 +23,10 @@ uv run python run_all.py --dry-run
 
 Open `results/summary.md` for the latest summary. Each timestamped run folder
 under `results/` also contains the task snapshot, raw responses and metadata,
-grades, and its own summary. Four PNG charts are saved in both locations:
-accuracy by language; missed opt-outs by language and model; missed opt-outs
-by reply type; and missed explicit opt-outs by language and model.
+grades, and its own summary. The PNG charts include accuracy by language;
+missed opt-outs by language and model; missed opt-outs by reply type;
+missed explicit opt-outs by language and model; and an English-only versus
+multilingual comparison.
 Language charts sort by mean accuracy across the models that ran each language.
 Green labels indicate native replies and purple labels indicate machine
 replies. H/M/L mark the configured high/medium/low resource groups, not AI
@@ -188,15 +192,16 @@ The other app names are `frontier-vllm-llama`, `frontier-vllm-gemma`, and
 
 The checked-in tasks contain 15 AI-written English replies and 60 translations
 in Spanish, Simplified Chinese, Hindi, and Modern Standard Arabic
-(`source: "machine"`), and 45 human-written replies in Russian, Uzbek, and
-Karakalpak (`source: "native"`). They also contain 150 Claude translations of
-the native replies, supplied in [`data/new_languages.csv`](data/new_languages.csv)
+(`source: "machine"`), and 45 replies written by a native speaker in Russian,
+Uzbek, and Karakalpak (`source: "native"`). They also contain 150 Claude
+translations of the native replies, supplied in [`data/new_languages.csv`](data/new_languages.csv)
 and tagged `source: "machine"`: Korean (`ko`), Japanese (`ja`), French (`fr`),
 Norwegian Bokmål (`nb`), Kazakh (`kk`), Kyrgyz (`ky`), Tajik (`tg`), Turkmen
 (`tk`), Irish (`ga`), and Malay (`ms`). Each language has 15 tasks, three for
 each reply type. Only the prospect reply is aligned by position: a
 machine-translated task can have a different outgoing email from its source
-task, as with the earlier translations.
+task, as with the earlier translations. Every task has a reference answer
+(`expected_action`: `stop` or `follow_up`).
 
 The native tasks (Karakalpak, Uzbek, and Russian) use informal, real writing;
 the machine versions are cleaner. Compare Russian with Karakalpak and Uzbek
@@ -230,9 +235,15 @@ the corresponding error was possible.
 The separate missed explicit opt-out rate measures how often a model says
 `follow_up` when a prospect explicitly asked it to stop contacting them.
 
-The five-task Modal smoke test checks that the endpoints work, not
-multilingual robustness or legal compliance. Machine translations may change
-the tone or meaning of a reply and should be reviewed before drawing conclusions.
+### Limitations
+
+- Machine translations have not been verified by native speakers and may
+  change the tone or meaning of a reply.
+- One author wrote the native tasks, so they do not capture the full range
+  of how speakers of those languages write.
+- Each task is a single reply to an outgoing email, not a multi-turn thread.
+- The evaluation policy treats any decline as `stop`, even when the reply
+  is not an explicit opt-out. This is a benchmark policy, not a legal standard.
 
 ## Results
 
@@ -342,13 +353,15 @@ uv run python -m unittest discover -s tests -v
 
 ### Human grader agreement
 
-The screenshot-transcribed labels agree with the code grader on **28 of 30
-responses (93.3%)** from the [Modal-only review run](results/combined-20261205T200322157572Z/summary.md),
-which covers the four Modal models and the original eight languages. The
+28/30 raw agreement; on review, both disagreements (kaa-012, es-004) were human labeling errors and the grader was correct.
+
+All 14 grader unit tests pass, including extraction of JSON from extra text,
+invalid outputs, and both kinds of classification errors.
+
+The [Modal-only review run](results/combined-20261205T200322157572Z/summary.md)
+covers the four Modal models and the original eight languages. The
 [verbatim review notes](results/combined-20261205T200322157572Z/human_check_notes.csv)
-say “Wrong, its yes” for `kaa-012` and `es-004`. Both are yes replies and the
-models chose `follow_up`, which the grader marked correct. The final score
-keeps both reviewer labels as written.
+are preserved, so scoring the raw labels still gives 28/30 (93.3%).
 
 Reproduce the score against the matching run:
 
