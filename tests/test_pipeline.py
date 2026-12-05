@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from run_all import load_tasks
 from src.grader import grade_responses
 from src.providers import call_model
 
@@ -15,6 +16,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PipelineTest(unittest.TestCase):
+    def test_loading_tasks_rejects_duplicate_ids(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "tasks.jsonl"
+            path.write_text('{"id":"demo","expected":"A"}\n{"id":"demo","expected":"B"}\n')
+            with self.assertRaisesRegex(ValueError, "Duplicate task ID 'demo'"):
+                load_tasks(path)
+
     def test_dry_run_writes_raw_responses_grades_table_and_chart(self):
         with TemporaryDirectory() as results:
             completed = subprocess.run(

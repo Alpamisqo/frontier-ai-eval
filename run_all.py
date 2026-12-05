@@ -19,6 +19,17 @@ def read_jsonl(path):
         return [json.loads(line) for line in file if line.strip()]
 
 
+def load_tasks(path):
+    tasks = read_jsonl(path)
+    seen = set()
+    for task in tasks:
+        task_id = task["id"]
+        if task_id in seen:
+            raise ValueError(f"Duplicate task ID {task_id!r} in {path}. Use unique IDs.")
+        seen.add(task_id)
+    return tasks
+
+
 def write_jsonl(path, rows):
     with path.open("w", encoding="utf-8") as file:
         for row in rows:
@@ -33,7 +44,10 @@ def main():
 
     load_dotenv(ROOT / ".env")
     config = yaml.safe_load((ROOT / "config/models.yaml").read_text(encoding="utf-8"))
-    tasks = read_jsonl(ROOT / "data/tasks.jsonl")
+    try:
+        tasks = load_tasks(ROOT / "data/tasks.jsonl")
+    except ValueError as error:
+        parser.error(str(error))
     if not tasks or not config["models"] or config["settings"]["n_runs"] < 1:
         parser.error("Provide at least one task, one model, and one run.")
 
