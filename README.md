@@ -210,6 +210,10 @@ The live Modal run evaluated **120 replies across eight languages, three
 times per model**. It produced 1,440 responses with no API errors or invalid
 outputs. The rates below use their eligible task sets as denominators.
 
+[Modal run folder](results/modal-full/20261205T183734918721Z) ·
+[Raw responses](results/modal-full/20261205T183734918721Z/raw.jsonl) ·
+[Full summary](results/modal-full/20261205T183734918721Z/summary.md)
+
 | Model | Accuracy | Missed opt-outs | Missed explicit opt-outs | False stops | Invalid |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Mistral 7B | 95.0% | 1.4% | 0.0% | 10.4% | 0.0% |
@@ -227,19 +231,18 @@ of real-world error rates.
 Gemini Flash-Lite (AI Studio) and the GPT, Claude, and Gemini Gateway results
 are pending. Human grader agreement is also pending independent labels.
 
-To reproduce the results with the four Modal endpoints and an AI Studio
-`GEMINI_API_KEY` configured:
+To rerun the four published Modal models with the [endpoints configured](#run-open-weight-models-on-modal-without-an-openai-key):
 
 ```sh
-uv run python run_all.py --models qwen llama gemma mistral gemini-3.1-flash-lite
+uv run python run_all.py --models qwen llama gemma mistral
 ```
 
-To reproduce the summary and charts from existing runs without API calls,
-combine the timestamped run folders. For example, replace these paths with
-your run folders (add the Gateway folder when available):
+To reproduce the published summary and charts from the committed responses
+without API calls, run this from the repository root. Add further timestamped
+run folders to compare with Flash-Lite or the Gateway models when available:
 
 ```sh
-uv run python combine_runs.py "$MODAL_RUN" "$FLASH_LITE_RUN"
+uv run python combine_runs.py results/modal-full/20261205T183734918721Z
 ```
 
 The command checks each model and repeat against the `run_plan.json`
