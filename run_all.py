@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -7,7 +8,7 @@ from shutil import copyfile
 
 from dotenv import load_dotenv
 
-from config import MODELS, SETTINGS, TRANSLATION_MODEL
+from config import MODAL_MODELS, MODELS, SETTINGS, TRANSLATION_MODEL
 from grade import grade_responses
 from report import CHART_FILES, write_report
 from src.providers import ProviderConfigurationError
@@ -48,6 +49,33 @@ def validate_models(models):
             raise ValueError(f"{label!r}: max_retries must be a non-negative integer.")
 
 
+def select_models(labels, dry_run):
+    if labels is None:
+        models = MODELS
+    else:
+        by_label = {}
+        for model in MODELS + MODAL_MODELS:
+            by_label.setdefault(model.get("label", model["model"]), []).append(model)
+        models = [model for label in labels for model in by_label[label]]
+    validate_models(models)
+    selected = []
+    for model in models:
+        if not dry_run and "base_url_env" in model:
+            env_name = model["base_url_env"]
+            if not (base_url := os.getenv(env_name)):
+                raise ValueError(f"Set {env_name} to the model endpoint URL ending in /v1.")
+            model = model | {"base_url": base_url}
+        selected.append(model)
+    return selected
+
+
+def positive_int(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
 def write_jsonl(path, rows):
     with path.open("w", encoding="utf-8") as file:
         for row in rows:
@@ -59,33 +87,39 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Run without calling APIs.")
     parser.add_argument("--results-dir", type=Path, default=ROOT / "results")
     parser.add_argument("--native-csv", type=Path, default=ROOT / "data/native_replies.csv")
-    parser.add_argument("--limit", type=int, help="Run only the first N checked-in tasks; skip translation.")
-    parser.add_argument("--model", help="Run only this configured model label (or model name if unlabeled).")
+    parser.add_argument("--english-only", action="store_true", help="Skip native tasks and translations.")
+    model_labels = dict.fromkeys(model.get("label", model["model"]) for model in MODELS + MODAL_MODELS)
+    model_group = parser.add_mutually_exclusive_group()
+    model_group.add_argument(
+        "--model", dest="models", nargs=1, choices=model_labels,
+        help="Run only this configured model.",
+    )
+    model_group.add_argument(
+        "--models", nargs="+",
+        choices=model_labels,
+        help="Run only the specified models (default: MODELS in config.py).",
+    )
+    parser.add_argument("--limit", type=positive_int, help="Run only the first N checked-in tasks; skip translation.")
+    parser.add_argument("--runs", type=positive_int, help="Override the number of runs per task.")
     args = parser.parse_args()
-
-    if args.limit is not None and args.limit < 1:
-        parser.error("--limit must be a positive integer.")
 
     load_dotenv(ROOT / ".env")
     try:
-        validate_models(MODELS)
+        models = select_models(args.models, args.dry_run)
         tasks = load_tasks(ROOT / "data/tasks.jsonl")
     except ValueError as error:
         parser.error(str(error))
-    models = [
-        model for model in MODELS
-        if args.model is None or model.get("label", model["model"]) == args.model
-    ]
-    if args.model is not None and not models:
-        parser.error(f"No configured model with label {args.model!r}.")
-    if not tasks or not models or SETTINGS["n_runs"] < 1:
+    settings = SETTINGS if args.runs is None else SETTINGS | {"n_runs": args.runs}
+    if not tasks or not models or settings["n_runs"] < 1:
         parser.error("Provide at least one task, one model, and one run.")
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     output_dir = args.results_dir / stamp
     output_dir.mkdir(parents=True)
-    if args.limit is None:
-        try:
+    try:
+        if args.english_only:
+            tasks = [task for task in tasks if task["language"] == "en"]
+        elif args.limit is None:
             tasks = prepare_tasks(
                 tasks,
                 args.native_csv,
@@ -93,17 +127,17 @@ def main():
                 output_dir,
                 dry_run=args.dry_run,
             )
-        except (ValueError, RuntimeError) as error:
-            print(error, file=sys.stderr)
-            return 1
-    else:
+    except (ValueError, RuntimeError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    if args.limit is not None:
         tasks = tasks[:args.limit]
         print(f"Running {len(tasks)} checked-in tasks (--limit); skipping task expansion.")
     write_jsonl(output_dir / "tasks.jsonl", tasks)
 
     raw_path = output_dir / "raw.jsonl"
     try:
-        run_models(tasks, models, SETTINGS, raw_path, args.dry_run)
+        run_models(tasks, models, settings, raw_path, args.dry_run)
     except ProviderConfigurationError as error:
         print(error, file=sys.stderr)
         return 1
