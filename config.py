@@ -23,6 +23,16 @@ MODELS = [
     },
 ]
 
+AI_STUDIO_MODELS = [
+    {
+        "provider": "gemini",
+        "model": "gemini-3.1-flash-lite",
+        "max_tokens": 512,
+        "requests_per_minute": 5,
+        "max_retries": 2,
+    },
+]
+
 MODAL_MODELS = [
     {
         "provider": "openai",

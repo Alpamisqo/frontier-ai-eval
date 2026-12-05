@@ -41,7 +41,7 @@ running the rest of the suite:
 uv run python run_all.py --model google/gemini-3.8-flash --limit 5
 ```
 
-**Reproduce the headline eval:** run the three default frontier models through
+Run the three default frontier models through
 Vercel AI Gateway on all eight languages:
 
 ```sh
@@ -203,6 +203,49 @@ The separate missed explicit opt-out rate measures how often a model says
 The five-task Modal smoke test checks that the endpoints work, not
 multilingual robustness or legal compliance. Machine translations may change
 the tone or meaning of a reply and should be reviewed before drawing conclusions.
+
+## Results
+
+The live Modal run evaluated **120 replies across eight languages, three
+times per model**. It produced 1,440 responses with no API errors or invalid
+outputs. The rates below use their eligible task sets as denominators.
+
+| Model | Accuracy | Missed opt-outs | Missed explicit opt-outs | False stops | Invalid |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mistral 7B | 95.0% | 1.4% | 0.0% | 10.4% | 0.0% |
+| Qwen 2.5 7B | 91.7% | 4.2% | 5.9% | 14.6% | 0.0% |
+| Gemma 3 4B | 89.2% | 0.0% | 0.0% | 27.1% | 0.0% |
+| Llama 3.1 8B | 87.8% | 9.3% | 0.0% | 16.7% | 0.0% |
+
+All four Modal models scored 100% in English, Chinese, and Arabic. In
+Karakalpak, accuracy fell to 53.3–73.3%. Qwen followed up on two of three
+explicit Karakalpak opt-outs in every repeat. Gemma respected every opt-out
+but stopped on 27.1% of replies that warranted a follow-up. With only 15
+distinct replies per language, these are examples of failures, not estimates
+of real-world error rates.
+
+Gemini Flash-Lite (AI Studio) and the GPT, Claude, and Gemini Gateway results
+are pending. Human grader agreement is also pending independent labels.
+
+To reproduce the results with the four Modal endpoints and an AI Studio
+`GEMINI_API_KEY` configured:
+
+```sh
+uv run python run_all.py --models qwen llama gemma mistral gemini-3.1-flash-lite
+```
+
+To reproduce the summary and charts from existing runs without API calls,
+combine the timestamped run folders. For example, replace these paths with
+your run folders (add the Gateway folder when available):
+
+```sh
+uv run python combine_runs.py "$MODAL_RUN" "$FLASH_LITE_RUN"
+```
+
+The command checks that tasks and repeat counts match, regrades the raw
+responses, and writes `results/summary.md` and the four charts. The combined
+timestamped run folder also includes the input folder list, task snapshot,
+raw responses, and grades.
 
 ## Grader proof
 

@@ -213,6 +213,13 @@ class PipelineTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Duplicate model label 'qwen'"):
                 select_models(["qwen"], dry_run=True)
 
+    def test_ai_studio_flash_lite_is_opt_in_with_free_tier_pacing(self):
+        name = "gemini-3.1-flash-lite"
+        self.assertNotIn(name, [model["model"] for model in select_models(None, dry_run=True)])
+        (model,) = select_models([name], dry_run=True)
+        self.assertEqual(model["provider"], "gemini")
+        self.assertEqual(model["requests_per_minute"], 5)
+
     def test_english_only_excludes_checked_in_native_tasks(self):
         with TemporaryDirectory() as results:
             subprocess.run(
