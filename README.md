@@ -20,9 +20,10 @@ uv run python run_all.py --dry-run
 
 Open `results/summary.md` for the latest summary. Each timestamped run folder
 under `results/` also contains the task snapshot, raw responses and metadata,
-grades, and its own summary. The three charts (accuracy by language, missed
-opt-outs by language and model, and missed opt-outs by reply type) are saved
-as PNGs in both locations. The dry run uses canned responses; its numbers
+grades, and its own summary. Four PNG charts are saved in both locations:
+accuracy by language; missed opt-outs by language and model; missed opt-outs
+by reply type; and missed explicit opt-outs by language and model.
+The dry run uses canned responses; its numbers
 are not a measure of model performance. It skips machine translation.
 
 For a live run, create a local key file and set `OPENAI_API_KEY` in it:
@@ -39,25 +40,27 @@ uv run python run_all.py
 ```
 
 If the dependencies are already installed in your Python environment,
-`python run_all.py` is the same entry point. With no native CSV, the command
-makes 45 model requests (15 tasks, three runs, one model) and may cost money.
+`python run_all.py` is the same entry point. With the checked-in dataset and
+default model it makes four translation calls and 360 eval requests (120
+tasks, three runs, one model) and may cost money.
 The model list and settings are in `config.py`. Never commit or share your `.env`.
 
 ## Tasks and grading
 
-The checked-in tasks contain 15 synthetic, AI-written English replies, three
-per reply type. All are labeled `source: "machine"`.
+The checked-in tasks contain 15 AI-written English replies (`source: "machine"`)
+and 45 human-written replies in Russian, Uzbek, and Karakalpak (`source: "native"`).
+Each language has three examples per reply type.
 
-To include the other languages, save the native speaker's Russian (`ru`),
-Uzbek (`uz`), and Karakalpak (`kaa`) replies in `data/native_replies.csv`
-with this header:
+The original native speaker replies are in `data/native_replies.csv`:
 
 ```csv
-language,reply_type,text,english_meaning
+language,reply_type,text,english_meaning,expected_action,explicit_opt_out
 ```
 
 Wrap any text containing commas in double quotes, whether it is the reply
 or its English meaning.
+`explicit_opt_out` is `yes` only for a direct request to stop contact, not
+for every negative response. The English translations inherit this label.
 
 With that file and `OPENAI_API_KEY` set, the same live command imports the
 CSV as `source: "native"`, then uses the configured `TRANSLATION_MODEL` to
@@ -73,6 +76,8 @@ outputs count as wrong in accuracy and are reported separately. Rate summaries
 are shown overall, by language, and by reply type, with the mean and variance
 across runs. The missed-opt-out and false-stop rates use only tasks for which
 the corresponding error was possible.
+The separate missed explicit opt-out rate measures how often a model says
+`follow_up` when a prospect explicitly asked it to stop contacting them.
 
 No live model results are available yet. The mock verifies the pipeline, not
 multilingual robustness or legal compliance. Machine translations may change
