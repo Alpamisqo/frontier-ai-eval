@@ -62,6 +62,8 @@ class PipelineTest(unittest.TestCase):
                     sys.executable,
                     str(ROOT / "run_all.py"),
                     "--dry-run",
+                    "--model",
+                    "gemini-3.1-flash-lite",
                     "--results-dir",
                     results,
                 ],
@@ -101,7 +103,7 @@ class PipelineTest(unittest.TestCase):
             self.assertEqual(summary, (output / "summary.md").read_text(encoding="utf-8"))
             self.assertIn("Mock run. These are not model performance results.", summary)
             self.assertIn(
-                "| mock | gpt-4o-mini | Overall | all | 33.3% (622.2 pp²) | "
+                "| mock | gemini-3.1-flash-lite | Overall | all | 33.3% (622.2 pp²) | "
                 "33.3% (2222.2 pp²) | 33.3% (2222.2 pp²) | 33.3% (2222.2 pp²) | "
                 "33.3% (2222.2 pp²) |",
                 summary,
@@ -129,6 +131,21 @@ class PipelineTest(unittest.TestCase):
             "N/A | 0.0% (0.0 pp²) | 100.0% (0.0 pp²) |",
             summary,
         )
+
+    def test_cli_limit_runs_five_english_tasks_without_expanding(self):
+        with TemporaryDirectory() as results:
+            completed = subprocess.run(
+                [
+                    sys.executable, str(ROOT / "run_all.py"), "--dry-run", "--limit", "5",
+                    "--model", "gemini-3.1-flash-lite", "--results-dir", results,
+                ],
+                check=True, capture_output=True, text=True,
+            )
+            (output,) = [path for path in Path(results).iterdir() if path.is_dir()]
+            tasks = read_jsonl(output / "tasks.jsonl")
+            self.assertEqual([task["id"] for task in tasks], [f"en-{i:03d}" for i in range(1, 6)])
+            self.assertEqual(len(read_jsonl(output / "raw.jsonl")), 15)
+            self.assertIn("skipping task expansion", completed.stdout)
 
     def test_grader_distinguishes_invalid_answer_shape_from_api_error(self):
         record = {
@@ -194,7 +211,8 @@ class PipelineTest(unittest.TestCase):
                 result = call_model("openai", "requested-model", messages, settings)
 
                 openai.assert_called_once_with(
-                    api_key="unused-test-key", base_url="https://example.test/v1"
+                    api_key="unused-test-key", base_url="https://example.test/v1",
+                    max_retries=0, timeout=30.0,
                 )
                 create.assert_called_once_with(
                     model="requested-model",
@@ -206,3 +224,47 @@ class PipelineTest(unittest.TestCase):
                 self.assertEqual(result["model_version"], "returned-model")
                 self.assertEqual(result["text"], '{"answer":"A"}')
                 self.assertEqual(result["response"], {"model": "returned-model"})
+
+    def test_gemini_adapter_uses_ai_studio_credentials_and_endpoint(self):
+        messages = [{"role": "user", "content": "Return JSON."}]
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "unused-test-key"}):
+            with patch("src.providers.OpenAI") as openai:
+                create = openai.return_value.__enter__.return_value.chat.completions.create
+                create.return_value.choices = []
+                call_model("gemini", "gemini-3.1-flash-lite", messages, {
+                    "temperature": 0, "max_tokens": 512,
+                })
+        openai.assert_called_once_with(
+            api_key="unused-test-key",
+            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+            max_retries=0,
+            timeout=30.0,
+        )
+        create.assert_called_once_with(
+            model="gemini-3.1-flash-lite",
+            messages=messages,
+            temperature=0,
+            max_tokens=512,
+            reasoning_effort="minimal",
+            response_format={"type": "json_object"},
+        )
+
+    def test_runner_writes_retry_history_for_recovered_and_exhausted_attempts(self):
+        models = [{"provider": "gemini", "model": "example", "max_retries": 1}]
+        success = {"text": '{"action":"stop"}', "model_version": "example-v1"}
+        attempts = [TimeoutError(), success, TimeoutError(), TimeoutError()]
+        with TemporaryDirectory() as directory:
+            raw_path = Path(directory) / "raw.jsonl"
+            with (
+                patch("src.runner.call_model", side_effect=attempts),
+                patch("src.retries.time.sleep"),
+            ):
+                run_models([TASK], models, {"n_runs": 2}, raw_path)
+            first, second = read_jsonl(raw_path)
+        self.assertIsNone(first["error"])
+        self.assertEqual(first["retries"], [{
+            "retry_index": 1, "error_type": "TimeoutError",
+            "status_code": None, "backoff_seconds": 1,
+        }])
+        self.assertEqual(second["retries"], first["retries"])
+        self.assertEqual(second["error"]["type"], "TimeoutError")

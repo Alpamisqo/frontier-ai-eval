@@ -2,6 +2,7 @@ import json
 from datetime import datetime, timezone
 
 from src.providers import ProviderConfigurationError, call_model
+from src.retries import RateLimiter, call_with_retries
 
 
 def run_models(tasks, models, settings, raw_path, dry_run=False):
@@ -11,9 +12,14 @@ def run_models(tasks, models, settings, raw_path, dry_run=False):
             name = model["model"]
             request_settings = settings | {
                 key: model[key]
-                for key in ("base_url", "api_key_env", "json_mode")
+                for key in (
+                    "base_url", "api_key_env", "json_mode", "temperature", "max_tokens",
+                    "requests_per_minute", "max_retries",
+                )
                 if key in model
             }
+            limiter = RateLimiter(request_settings.get("requests_per_minute") if provider != "mock" else None)
+            max_retries = request_settings.get("max_retries", 0) if provider != "mock" else 0
             for run_index in range(1, settings["n_runs"] + 1):
                 for task in tasks:
                     record = {
@@ -28,6 +34,7 @@ def run_models(tasks, models, settings, raw_path, dry_run=False):
                         "text": None,
                         "response": None,
                         "error": None,
+                        "retries": [],
                     }
                     messages = [
                         {
@@ -47,11 +54,16 @@ def run_models(tasks, models, settings, raw_path, dry_run=False):
                     ]
                     try:
                         record.update(
-                            call_model(
-                                provider,
-                                name,
-                                messages,
-                                request_settings | {"run_index": run_index},
+                            call_with_retries(
+                                lambda: call_model(
+                                    provider,
+                                    name,
+                                    messages,
+                                    request_settings | {"run_index": run_index},
+                                ),
+                                limiter,
+                                max_retries,
+                                record["retries"],
                             )
                         )
                     except ProviderConfigurationError:

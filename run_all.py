@@ -40,6 +40,12 @@ def validate_models(models):
         if label in seen:
             raise ValueError(f"Duplicate model label {label!r} in config.py. Set unique labels.")
         seen.add(label)
+        rpm = model.get("requests_per_minute")
+        if rpm is not None and (not isinstance(rpm, int) or rpm < 1):
+            raise ValueError(f"{label!r}: requests_per_minute must be a positive integer.")
+        retries = model.get("max_retries", 0)
+        if not isinstance(retries, int) or retries < 0:
+            raise ValueError(f"{label!r}: max_retries must be a non-negative integer.")
 
 
 def write_jsonl(path, rows):
@@ -53,7 +59,12 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Run without calling APIs.")
     parser.add_argument("--results-dir", type=Path, default=ROOT / "results")
     parser.add_argument("--native-csv", type=Path, default=ROOT / "data/native_replies.csv")
+    parser.add_argument("--limit", type=int, help="Run only the first N checked-in tasks; skip translation.")
+    parser.add_argument("--model", help="Run only this configured model label (or model name if unlabeled).")
     args = parser.parse_args()
+
+    if args.limit is not None and args.limit < 1:
+        parser.error("--limit must be a positive integer.")
 
     load_dotenv(ROOT / ".env")
     try:
@@ -61,28 +72,38 @@ def main():
         tasks = load_tasks(ROOT / "data/tasks.jsonl")
     except ValueError as error:
         parser.error(str(error))
-    if not tasks or not MODELS or SETTINGS["n_runs"] < 1:
+    models = [
+        model for model in MODELS
+        if args.model is None or model.get("label", model["model"]) == args.model
+    ]
+    if args.model is not None and not models:
+        parser.error(f"No configured model with label {args.model!r}.")
+    if not tasks or not models or SETTINGS["n_runs"] < 1:
         parser.error("Provide at least one task, one model, and one run.")
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     output_dir = args.results_dir / stamp
     output_dir.mkdir(parents=True)
-    try:
-        tasks = prepare_tasks(
-            tasks,
-            args.native_csv,
-            TRANSLATION_MODEL,
-            output_dir,
-            dry_run=args.dry_run,
-        )
-    except (ValueError, RuntimeError) as error:
-        print(error, file=sys.stderr)
-        return 1
+    if args.limit is None:
+        try:
+            tasks = prepare_tasks(
+                tasks,
+                args.native_csv,
+                TRANSLATION_MODEL,
+                output_dir,
+                dry_run=args.dry_run,
+            )
+        except (ValueError, RuntimeError) as error:
+            print(error, file=sys.stderr)
+            return 1
+    else:
+        tasks = tasks[:args.limit]
+        print(f"Running {len(tasks)} checked-in tasks (--limit); skipping task expansion.")
     write_jsonl(output_dir / "tasks.jsonl", tasks)
 
     raw_path = output_dir / "raw.jsonl"
     try:
-        run_models(tasks, MODELS, SETTINGS, raw_path, args.dry_run)
+        run_models(tasks, models, SETTINGS, raw_path, args.dry_run)
     except ProviderConfigurationError as error:
         print(error, file=sys.stderr)
         return 1
