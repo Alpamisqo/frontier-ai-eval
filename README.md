@@ -242,10 +242,22 @@ your run folders (add the Gateway folder when available):
 uv run python combine_runs.py "$MODAL_RUN" "$FLASH_LITE_RUN"
 ```
 
-The command checks that tasks and repeat counts match, regrades the raw
-responses, and writes `results/summary.md` and the four charts. The combined
-timestamped run folder also includes the input folder list, task snapshot,
-raw responses, and grades.
+The command checks each model and repeat against the `run_plan.json`
+written before the first request, regrades the raw responses, and writes
+`results/summary.md` and the four charts. The combined run folder also
+includes the source paths, run plan, task snapshot, raw responses, and grades.
+For runs made before plans were saved, supply a `run_plan.json` in each run
+folder using the original configuration, not the observed rows. Use this
+format, with all selected models and their labels in `models`:
+
+```json
+{
+  "n_runs": 3,
+  "models": [
+    {"provider": "gemini", "model": "gemini-3.1-flash-lite", "label": "gemini-3.1-flash-lite"}
+  ]
+}
+```
 
 ## Grader proof
 

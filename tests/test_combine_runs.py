@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 from combine_runs import combine_runs
 from report import CHART_FILES
-from run_all import read_jsonl, write_jsonl
+from run_all import read_jsonl, write_jsonl, write_run_plan
 
 ROOT = Path(__file__).resolve().parents[1]
 TASK = {
@@ -15,7 +15,7 @@ TASK = {
 }
 
 
-def write_run(root, label, *, task=TASK, records=None):
+def write_run(root, label, *, task=TASK, records=None, extra_models=(), n_runs=1):
     run = root / label
     run.mkdir()
     write_jsonl(run / "tasks.jsonl", [task])
@@ -25,6 +25,9 @@ def write_run(root, label, *, task=TASK, records=None):
             "run_index": 1, "error": None, "text": '{"action":"stop"}',
         }]
     write_jsonl(run / "raw.jsonl", records)
+    write_run_plan(
+        run, [{"provider": "example", "model": model} for model in (label, *extra_models)], n_runs,
+    )
     return run
 
 
@@ -51,6 +54,7 @@ class CombineRunsTest(unittest.TestCase):
             for label in ("first", "second"):
                 self.assertIn(f"| example | {label} | Overall | all | 100.0%", summary)
             self.assertTrue(all((destination / name).is_file() for name in CHART_FILES))
+            self.assertEqual(combine_runs([output])[1], read_jsonl(output / "raw.jsonl"))
 
     def test_rejects_incompatible_snapshots_and_duplicate_attempts(self):
         with TemporaryDirectory() as directory:
@@ -61,3 +65,20 @@ class CombineRunsTest(unittest.TestCase):
                 combine_runs([first, changed])
             with self.assertRaisesRegex(ValueError, "duplicate attempt"):
                 combine_runs([first, first])
+
+    def test_rejects_runs_that_stopped_before_a_planned_model_or_repeat(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            missing_model = write_run(root, "first", extra_models=("second",))
+            missing_repeat = write_run(root, "third", n_runs=2)
+            with self.assertRaisesRegex(ValueError, "incomplete run for planned model 'second', repeat 1"):
+                combine_runs([missing_model])
+            with self.assertRaisesRegex(ValueError, "incomplete run for planned model 'third', repeat 2"):
+                combine_runs([missing_repeat])
+
+    def test_rejects_legacy_runs_without_an_independent_plan(self):
+        with TemporaryDirectory() as directory:
+            run = write_run(Path(directory), "legacy")
+            (run / "run_plan.json").unlink()
+            with self.assertRaisesRegex(ValueError, "missing run plan"):
+                combine_runs([run])

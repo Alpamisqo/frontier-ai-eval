@@ -137,11 +137,12 @@ class PipelineTest(unittest.TestCase):
         )
 
     def test_cli_limit_runs_five_english_tasks_without_expanding(self):
+        name = "google/gemini-3.8-flash"
         with TemporaryDirectory() as results:
             completed = subprocess.run(
                 [
                     sys.executable, str(ROOT / "run_all.py"), "--dry-run", "--limit", "5",
-                    "--model", "google/gemini-3.8-flash", "--results-dir", results,
+                    "--model", name, "--results-dir", results,
                 ],
                 check=True, capture_output=True, text=True,
             )
@@ -149,6 +150,10 @@ class PipelineTest(unittest.TestCase):
             tasks = read_jsonl(output / "tasks.jsonl")
             self.assertEqual([task["id"] for task in tasks], [f"en-{i:03d}" for i in range(1, 6)])
             self.assertEqual(len(read_jsonl(output / "raw.jsonl")), 15)
+            self.assertEqual(json.loads((output / "run_plan.json").read_text()), {
+                "n_runs": 3,
+                "models": [{"provider": "mock", "model": name, "label": name}],
+            })
             self.assertIn("skipping task expansion", completed.stdout)
 
     def test_grader_distinguishes_invalid_answer_shape_from_api_error(self):

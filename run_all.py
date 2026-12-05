@@ -82,6 +82,23 @@ def write_jsonl(path, rows):
             file.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+def write_run_plan(output_dir, models, n_runs, *, dry_run=False):
+    plan = {
+        "n_runs": n_runs,
+        "models": [
+            {
+                "provider": "mock" if dry_run else model["provider"],
+                "model": model["model"],
+                "label": model.get("label", model["model"]),
+            }
+            for model in models
+        ],
+    }
+    (output_dir / "run_plan.json").write_text(
+        json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="Run and grade the Hearing No eval.")
     parser.add_argument("--dry-run", action="store_true", help="Run without calling APIs.")
@@ -136,6 +153,7 @@ def main():
         tasks = tasks[:args.limit]
         print(f"Running {len(tasks)} checked-in tasks (--limit); skipping task expansion.")
     write_jsonl(output_dir / "tasks.jsonl", tasks)
+    write_run_plan(output_dir, models, settings["n_runs"], dry_run=args.dry_run)
 
     raw_path = output_dir / "raw.jsonl"
     try:
