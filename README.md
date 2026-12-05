@@ -295,6 +295,11 @@ uv run --locked python run_all.py --models qwen llama gemma mistral \
 Pass the new timestamped run folder alongside the original one to
 `combine_runs.py`. It can merge disjoint task sets and report each model's
 coverage, but rejects conflicting task definitions or duplicate attempts.
+If a source run stopped early, list its folder both as an input and as
+`--partial-run <folder>`. The summary and charts are marked partial, and
+the summary gives recorded/planned attempt counts. Missing attempts are
+excluded from rates. To rebuild or extend a partial report later, use
+the original source folders rather than the combined output folder.
 
 The command checks each model and repeat against the `run_plan.json`
 written before the first request, regrades the raw responses, and writes
