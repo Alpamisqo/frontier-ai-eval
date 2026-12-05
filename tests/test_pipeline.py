@@ -184,6 +184,14 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(model["base_url"], "https://qwen.test/v1")
         self.assertEqual(model["api_key_env"], "VLLM_API_KEY")
 
+    def test_unused_model_label_collision_does_not_block_selection(self):
+        configured = {"provider": "openai", "model": "example", "label": "qwen"}
+        with patch("run_all.MODELS", [configured]):
+            self.assertEqual(select_models(None, dry_run=False), [configured])
+            self.assertEqual(select_models(["gemma"], dry_run=True)[0]["label"], "gemma")
+            with self.assertRaisesRegex(ValueError, "Duplicate model label 'qwen'"):
+                select_models(["qwen"], dry_run=True)
+
     def test_english_only_excludes_checked_in_native_tasks(self):
         with TemporaryDirectory() as results:
             subprocess.run(

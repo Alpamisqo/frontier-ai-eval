@@ -44,10 +44,13 @@ def validate_models(models):
 
 
 def select_models(labels, dry_run):
-    available = MODELS + MODAL_MODELS
-    validate_models(available)
-    by_label = {model.get("label", model["model"]): model for model in available}
-    models = MODELS if labels is None else [by_label[label] for label in labels]
+    if labels is None:
+        models = MODELS
+    else:
+        by_label = {}
+        for model in MODELS + MODAL_MODELS:
+            by_label.setdefault(model.get("label", model["model"]), []).append(model)
+        models = [model for label in labels for model in by_label[label]]
     validate_models(models)
     selected = []
     for model in models:
@@ -81,7 +84,7 @@ def main():
     parser.add_argument("--english-only", action="store_true", help="Skip native tasks and translations.")
     parser.add_argument(
         "--models", nargs="+",
-        choices=[model.get("label", model["model"]) for model in MODELS + MODAL_MODELS],
+        choices=dict.fromkeys(model.get("label", model["model"]) for model in MODELS + MODAL_MODELS),
         help="Run only the specified models (default: MODELS in config.py).",
     )
     parser.add_argument("--limit", type=positive_int, help="Run only the first N prepared tasks.")
