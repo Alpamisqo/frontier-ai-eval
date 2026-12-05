@@ -2,10 +2,23 @@ SETTINGS = {"temperature": 0, "max_tokens": 128, "n_runs": 3}
 
 MODELS = [
     {
-        "provider": "gemini",
-        "model": "gemini-3.1-flash-lite",
+        "provider": "gateway",
+        "model": "openai/gpt-6.1-terra",
+        "reasoning_effort": "none",
+        "max_retries": 2,
+    },
+    {
+        "provider": "gateway",
+        "model": "anthropic/claude-sonnet-5",
+        "reasoning_effort": "none",
+        "temperature": None,
+        "max_retries": 2,
+    },
+    {
+        "provider": "gateway",
+        "model": "google/gemini-3.8-flash",
+        "reasoning_effort": "low",
         "max_tokens": 512,
-        "requests_per_minute": 5,
         "max_retries": 2,
     },
 ]
@@ -41,4 +54,10 @@ MODAL_MODELS = [
     },
 ]
 
-TRANSLATION_MODEL = "gpt-4.1"
+TRANSLATION_MODEL = {
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "reasoning_effort": "low",
+    "requests_per_minute": 5,
+    "max_retries": 2,
+}

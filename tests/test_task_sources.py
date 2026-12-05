@@ -8,11 +8,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from config import TRANSLATION_MODEL
 from run_all import load_tasks, read_jsonl
 from src.providers import ProviderConfigurationError
-from src.task_sources import load_native_tasks, prepare_tasks, translate_tasks
+from src.task_sources import NATIVE_LANGUAGES, load_native_tasks, prepare_tasks, translate_tasks
 
 ROOT = Path(__file__).resolve().parents[1]
+TEST_TRANSLATOR = {"provider": "openai", "model": "test-model"}
 NATIVE_FIXTURE = (
     "language,reply_type,text,english_meaning,explicit_opt_out\n"
     'ru,direct_no,"CSV test, placeholder",Stop contacting me.,yes\n'
@@ -29,7 +31,7 @@ class TaskSourcesTest(unittest.TestCase):
     def test_native_csv_matches_checked_in_tasks_without_duplicate_rows(self):
         native = load_native_tasks(ROOT / "data/native_replies.csv", self.english)
         self.assertEqual(len(native), 45)
-        self.assertEqual(self.tasks, self.english + native)
+        self.assertEqual([task for task in self.tasks if task["language"] in NATIVE_LANGUAGES], native)
 
     def test_english_tasks_have_three_machine_examples_of_each_reply_type(self):
         self.assertEqual(Counter(task["reply_type"] for task in self.english), {
@@ -43,7 +45,7 @@ class TaskSourcesTest(unittest.TestCase):
             path = output / "native_replies.csv"
             path.write_text(NATIVE_FIXTURE, encoding="utf-8-sig")
             with patch("src.task_sources.call_model") as call:
-                tasks = prepare_tasks(self.tasks, path, "test-model", output, dry_run=True)
+                tasks = prepare_tasks(self.english, path, TEST_TRANSLATOR, output, dry_run=True)
             call.assert_not_called()
             self.assertEqual([task["id"] for task in tasks[-3:]], ["ru-001", "uz-001", "kaa-001"])
             self.assertEqual([task["source"] for task in tasks[-3:]], ["native"] * 3)
@@ -89,11 +91,12 @@ class TaskSourcesTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             with patch.dict(os.environ, {}, clear=True), patch("src.task_sources.call_model") as call:
                 with self.assertRaisesRegex(ProviderConfigurationError, "Set OPENAI_API_KEY"):
-                    translate_tasks(self.english, "test-model", Path(directory) / "raw.jsonl")
+                    translate_tasks(self.english, TEST_TRANSLATOR, Path(directory) / "raw.jsonl")
             call.assert_not_called()
 
     def test_live_preparation_skips_translation_with_only_a_compatible_key(self):
         warning = StringIO()
+        untranslated = [task for task in self.tasks if task["language"] in NATIVE_LANGUAGES | {"en"}]
         with TemporaryDirectory() as directory:
             output = Path(directory)
             with (
@@ -102,12 +105,12 @@ class TaskSourcesTest(unittest.TestCase):
                 redirect_stderr(warning),
             ):
                 tasks = prepare_tasks(
-                    self.tasks, ROOT / "data/native_replies.csv", "test-model", output,
+                    untranslated, ROOT / "data/native_replies.csv", TEST_TRANSLATOR, output,
                     dry_run=False,
                 )
             translate.assert_not_called()
             self.assertFalse((output / "translation_raw.jsonl").exists())
-        self.assertEqual(tasks, self.tasks)
+        self.assertEqual(tasks, untranslated)
         self.assertIn("OPENAI_API_KEY is not set; skipping machine translations", warning.getvalue())
 
     def test_live_preparation_uses_one_mocked_request_per_translation_language(self):
@@ -123,14 +126,18 @@ class TaskSourcesTest(unittest.TestCase):
             output = Path(directory)
             path = output / "native_replies.csv"
             path.write_text(NATIVE_FIXTURE, encoding="utf-8")
-            with patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"}):
+            with patch.dict(os.environ, {"GEMINI_API_KEY": "test-only"}, clear=True):
                 with (
                     patch("src.task_sources.call_model", side_effect=fake_call) as call,
                     patch("src.retries.time.sleep"),
                 ):
-                    tasks = prepare_tasks(self.english, path, "test-model", output, dry_run=False)
+                    tasks = prepare_tasks(self.english, path, TRANSLATION_MODEL, output, dry_run=False)
             records = read_jsonl(output / "translation_raw.jsonl")
             self.assertEqual(call.call_count, 4)
+            for request in call.call_args_list:
+                provider, model, _, settings = request.args
+                self.assertEqual((provider, model), ("gemini", "gemini-3.8-flash"))
+                self.assertEqual(settings["reasoning_effort"], "low")
             self.assertEqual([row["language"] for row in records], ["es", "zh", "hi", "ar"])
             self.assertTrue(all(row["model_version"] == "mock-translator-v1" for row in records))
             for code in ("es", "zh", "hi", "ar"):
@@ -164,7 +171,7 @@ class TaskSourcesTest(unittest.TestCase):
                 patch("src.retries.time.monotonic", return_value=0),
                 patch("src.retries.time.sleep") as sleep,
             ):
-                tasks = translate_tasks(self.english, "test-model", path)
+                tasks = translate_tasks(self.english, TEST_TRANSLATOR, path)
             first, *rest = read_jsonl(path)
         self.assertEqual(len(tasks), 60)
         self.assertEqual(call.call_count, 6)
@@ -179,5 +186,27 @@ class TaskSourcesTest(unittest.TestCase):
             with patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"}):
                 with patch("src.task_sources.call_model", return_value=response):
                     with self.assertRaisesRegex(ValueError, "Invalid translation response for es"):
-                        translate_tasks(self.english, "test-model", path)
+                        translate_tasks(self.english, TEST_TRANSLATOR, path)
             self.assertEqual(read_jsonl(path)[0]["text"], response["text"])
+
+    def test_complete_checked_in_translations_are_reused_with_native_csv(self):
+        translations = [
+            task | {"language": code, "id": f"{code}-{task['id'].removeprefix('en-')}"}
+            for code in ("es", "zh", "hi", "ar")
+            for task in self.english
+        ]
+        checked_in = self.english + translations
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            with (
+                patch.dict(os.environ, {"GEMINI_API_KEY": "test-only"}, clear=True),
+                patch("src.task_sources.call_model") as call,
+            ):
+                tasks = prepare_tasks(
+                    checked_in, ROOT / "data/native_replies.csv", TRANSLATION_MODEL,
+                    output, dry_run=False,
+                )
+            call.assert_not_called()
+            self.assertFalse((output / "translation_raw.jsonl").exists())
+        self.assertEqual(len(tasks), 120)
+        self.assertEqual(tasks[-60:], translations)
