@@ -56,6 +56,9 @@ with this header:
 language,reply_type,text,english_meaning
 ```
 
+Wrap any text containing commas in double quotes, whether it is the reply
+or its English meaning.
+
 With that file and `OPENAI_API_KEY` set, the same live command imports the
 CSV as `source: "native"`, then uses the configured `TRANSLATION_MODEL` to
 translate the 15 English replies into Spanish, Simplified Chinese, Hindi,

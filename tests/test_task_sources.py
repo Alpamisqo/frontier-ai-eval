@@ -52,6 +52,22 @@ class TaskSourcesTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invalid native language"):
                 load_native_tasks(path, self.english)
 
+    def test_native_loader_rejects_rows_with_extra_or_missing_fields(self):
+        rows = (
+            "ru,direct_no,CSV test, placeholder,Stop contacting me.\n",
+            "ru,direct_no,CSV test placeholder\n",
+        )
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "native_replies.csv"
+            for row in rows:
+                with self.subTest(row=row):
+                    path.write_text(NATIVE_FIXTURE + row, encoding="utf-8")
+                    with self.assertRaisesRegex(
+                        ValueError,
+                        r"native_replies\.csv:5: .*Wrap text containing commas in double quotes\.",
+                    ):
+                        load_native_tasks(path, self.english)
+
     def test_no_translation_calls_without_key(self):
         with TemporaryDirectory() as directory:
             with patch.dict(os.environ, {}, clear=True), patch("src.task_sources.call_model") as call:

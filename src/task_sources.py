@@ -30,6 +30,11 @@ def load_native_tasks(path, english_tasks):
         if not columns.issubset(reader.fieldnames or []):
             raise ValueError(f"{path} needs columns: language, reply_type, text, english_meaning.")
         for row in reader:
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(
+                    f"{path}:{reader.line_num}: row has extra or missing fields. "
+                    "Wrap text containing commas in double quotes."
+                )
             language = (row["language"] or "").strip()
             reply_type = (row["reply_type"] or "").strip()
             if language not in NATIVE_LANGUAGES or reply_type not in templates:
