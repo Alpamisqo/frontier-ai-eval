@@ -347,8 +347,8 @@ responses (93.3%)** from the [Modal-only review run](results/combined-20261205T2
 which covers the four Modal models and the original eight languages. The
 [verbatim review notes](results/combined-20261205T200322157572Z/human_check_notes.csv)
 say “Wrong, its yes” for `kaa-012` and `es-004`. Both are yes replies and the
-models chose `follow_up`, which the grader marked correct. The reported
-score uses the labels as written; both rows are pending reviewer confirmation.
+models chose `follow_up`, which the grader marked correct. The final score
+keeps both reviewer labels as written.
 
 Reproduce the score against the matching run:
 
