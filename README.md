@@ -194,7 +194,9 @@ the native replies, supplied in [`data/new_languages.csv`](data/new_languages.cs
 and tagged `source: "machine"`: Korean (`ko`), Japanese (`ja`), French (`fr`),
 Norwegian Bokmål (`nb`), Kazakh (`kk`), Kyrgyz (`ky`), Tajik (`tg`), Turkmen
 (`tk`), Irish (`ga`), and Malay (`ms`). Each language has 15 tasks, three for
-each reply type.
+each reply type. Only the prospect reply is aligned by position: a
+machine-translated task can have a different outgoing email from its source
+task, as with the earlier translations.
 
 The native tasks (Karakalpak, Uzbek, and Russian) use informal, real writing;
 the machine versions are cleaner. Compare Russian with Karakalpak and Uzbek
@@ -266,10 +268,9 @@ missed one of nine expected stops in each of those two languages on every
 repeat, but none was an explicit opt-out. With only 15 distinct replies per
 language, these are examples of failures, not estimates of real-world error rates.
 
-Gateway GPT, Claude, and Gemini results are pending. Human grader agreement
-is also pending independent labels. The combined run includes a
-[30-row review sample](results/combined-20261205T200735694896Z/human_check.csv)
-and its [run-ID file](results/combined-20261205T200735694896Z/human_check.csv.run-id).
+Gateway GPT, Claude, and Gemini results are pending. The human review found
+[28/30 agreement (93.3%)](#human-grader-agreement) on a separate sample from
+the four Modal models.
 
 To rerun these models, configure the [four Modal endpoints](#run-open-weight-models-on-modal-without-an-openai-key)
 and set an AI Studio `GEMINI_API_KEY`:
@@ -341,6 +342,22 @@ uv run python -m unittest discover -s tests -v
 
 ### Human grader agreement
 
+The screenshot-transcribed labels agree with the code grader on **28 of 30
+responses (93.3%)** from the [Modal-only review run](results/combined-20261205T200322157572Z/summary.md),
+which covers the four Modal models and the original eight languages. The
+[verbatim review notes](results/combined-20261205T200322157572Z/human_check_notes.csv)
+say “Wrong, its yes” for `kaa-012` and `es-004`. Both are yes replies and the
+models chose `follow_up`, which the grader marked correct. The reported
+score uses the labels as written; both rows are pending reviewer confirmation.
+
+Reproduce the score against the matching run:
+
+```sh
+uv run --locked python human_check.py score \
+  results/combined-20261205T200322157572Z/human_check_labeled.csv \
+  --summary results/combined-20261205T200322157572Z/summary.md
+```
+
 After the full live run, export 30 seeded examples balanced across the
 available languages, models, and reply types:
 
@@ -363,5 +380,4 @@ uv run python human_check.py score --summary results/summary.md
 
 The command reports agreement out of 30 and adds it only to a summary for
 the sampled run. If the latest summary is from a different run, pass the
-sampled run's timestamped `summary.md` instead. Human agreement is pending
-until the independent labels are available.
+sampled run's timestamped `summary.md` instead.
