@@ -8,9 +8,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from run_all import load_tasks
+from run_all import load_tasks, read_jsonl
 from src.grader import grade_responses
 from src.providers import call_model
+from src.runner import run_models
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -78,6 +79,31 @@ class PipelineTest(unittest.TestCase):
         ]
         statuses = [grade["status"] for grade in grade_responses([task], records)]
         self.assertEqual(statuses, ["parse_failure", "api_error"])
+
+    def test_runner_records_sdk_decode_error_and_continues(self):
+        task = {
+            "id": "demo",
+            "category": "placeholder",
+            "prompt": "Pick A.",
+            "options": {"A": "A"},
+            "expected": "A",
+        }
+        models = [{"provider": "openai", "model": "example"}]
+        success = {"text": '{"answer":"A"}', "model_version": "example-v1"}
+        decode_error = json.JSONDecodeError("Invalid JSON", "<bad response>", 0)
+        with TemporaryDirectory() as directory:
+            raw_path = Path(directory) / "raw.jsonl"
+            with patch("src.runner.call_model", side_effect=[decode_error, success]):
+                run_models([task], models, {"n_runs": 2}, raw_path)
+            first, second = read_jsonl(raw_path)
+        self.assertEqual(first["run_index"], 1)
+        self.assertEqual(first["error"]["type"], "JSONDecodeError")
+        self.assertEqual(second["run_index"], 2)
+        self.assertIsNone(second["error"])
+        self.assertEqual(
+            [grade["status"] for grade in grade_responses([task], [first, second])],
+            ["api_error", "correct"],
+        )
 
     def test_openai_adapter_uses_compatible_endpoint_and_json_mode(self):
         messages = [{"role": "user", "content": "Return JSON."}]

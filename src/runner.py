@@ -1,9 +1,7 @@
 import json
 from datetime import datetime, timezone
 
-from openai import APIError
-
-from src.providers import call_model
+from src.providers import ProviderConfigurationError, call_model
 
 
 def run_models(tasks, models, settings, raw_path, dry_run=False):
@@ -52,11 +50,13 @@ def run_models(tasks, models, settings, raw_path, dry_run=False):
                                 request_settings | {"run_index": run_index},
                             )
                         )
-                    except APIError as error:
+                    except ProviderConfigurationError:
+                        raise
+                    except Exception as error:
                         record["error"] = {
                             "type": type(error).__name__,
                             "status_code": getattr(error, "status_code", None),
-                            "code": error.code,
+                            "code": getattr(error, "code", None),
                         }
                     raw_file.write(json.dumps(record) + "\n")
                     raw_file.flush()

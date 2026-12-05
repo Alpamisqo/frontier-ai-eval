@@ -4,12 +4,16 @@ import os
 from openai import OpenAI
 
 
+class ProviderConfigurationError(ValueError):
+    pass
+
+
 def call_model(provider, model, messages, settings):
     """Return the answer text, returned model ID, and full API response."""
     try:
         adapter = PROVIDERS[provider]
     except KeyError:
-        raise ValueError(f"Unknown provider: {provider}") from None
+        raise ProviderConfigurationError(f"Unknown provider: {provider}") from None
     return adapter(model, messages, settings)
 
 
@@ -17,7 +21,7 @@ def _call_openai(model, messages, settings):
     key_name = settings.get("api_key_env", "OPENAI_API_KEY")
     api_key = os.getenv(key_name)
     if not api_key:
-        raise ValueError(f"Set {key_name} in .env before running live.")
+        raise ProviderConfigurationError(f"Set {key_name} in .env before running live.")
 
     params = {
         "model": model,

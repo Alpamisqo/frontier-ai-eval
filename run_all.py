@@ -8,6 +8,7 @@ import yaml
 from dotenv import load_dotenv
 
 from src.grader import grade_responses
+from src.providers import ProviderConfigurationError
 from src.report import write_report
 from src.runner import run_models
 
@@ -59,7 +60,7 @@ def main():
     raw_path = output_dir / "raw.jsonl"
     try:
         run_models(tasks, config["models"], config["settings"], raw_path, args.dry_run)
-    except ValueError as error:
+    except ProviderConfigurationError as error:
         print(error, file=sys.stderr)
         return 1
 
